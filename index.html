@@ -477,12 +477,65 @@ async function editarTicket(t){
 }
 
 /* ---------- Panel KPI ---------- */
+/* ---------- Gráficos (Chart.js, se carga solo en el Panel) ---------- */
+let ChartJS = null, graficosVivos = [];
+async function cargarChart(){
+  if (ChartJS) return ChartJS;
+  const m = await import('https://cdn.jsdelivr.net/npm/chart.js@4.4.4/+esm');
+  m.Chart.register(...m.registerables);
+  m.Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  m.Chart.defaults.font.size = 12; m.Chart.defaults.color = '#6b7686';
+  return ChartJS = m.Chart;
+}
+// colores de serie (paleta validada para daltonismo); se asignan siempre en este orden
+const SERIE = ['#257de0', '#f47230', '#00b894'];
+const COLOR_ESTADO = { 'Pendiente': SERIE[0], 'En curso': SERIE[1], 'Finalizado': SERIE[2] };
+function panelGrafico(id, titulo, sub, alto){
+  return `<div class="panel"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h3 style="margin:0">${titulo}</h3><button class="linkbtn" data-tabla="${id}">Ver datos</button></div>
+    ${sub?`<div class="sub" style="margin-top:4px">${sub}</div>`:''}
+    <div style="position:relative;height:${alto||260}px;margin-top:12px"><canvas id="${id}" role="img" aria-label="${esc(titulo)}"></canvas></div>
+    <div id="${id}-t" class="hidden" style="overflow-x:auto;margin-top:12px"></div></div>`;
+}
+function dibujarGrafico(Chart, id, { labels, series, apilado, horizontal, euros }){
+  const lienzo = document.getElementById(id); if (!lienzo) return;
+  const fmt = v => euros ? eur(v) : String(v);
+  const eje = horizontal ? 'x' : 'y', cat = horizontal ? 'y' : 'x';
+  const c = new Chart(lienzo, {
+    type: 'bar',
+    data: { labels, datasets: series.map((sr, i) => ({ label: sr.nombre, data: sr.datos, backgroundColor: sr.color || SERIE[i],
+      borderColor: '#fff', borderWidth: apilado ? 2 : 0, borderRadius: 4, borderSkipped: apilado ? false : 'start',
+      maxBarThickness: 26, categoryPercentage: .72, barPercentage: apilado ? .9 : .86 })) },
+    options: {
+      indexAxis: horizontal ? 'y' : 'x', responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+      interaction: { mode: 'index', intersect: false, axis: horizontal ? 'y' : 'x' },
+      plugins: {
+        legend: { display: series.length > 1, position: 'top', align: 'start', labels: { usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 10, boxHeight: 10, padding: 14, color: '#1b2433' } },
+        tooltip: { backgroundColor: '#1b2433', padding: 10, cornerRadius: 8, boxPadding: 4, usePointStyle: true,
+          callbacks: { label: x => ` ${x.dataset.label}: ${fmt(x.raw)}` } }
+      },
+      scales: {
+        [cat]: { stacked: !!apilado, grid: { display: false }, border: { color: '#e3e8ef' }, ticks: { color: '#1b2433', autoSkip: !horizontal, maxRotation: 0 } },
+        [eje]: { stacked: !!apilado, beginAtZero: true, grid: { color: '#eef1f5' }, border: { display: false },
+          ticks: { precision: 0, maxTicksLimit: 6, callback: v => euros ? (Math.abs(v) >= 1000 ? (v/1000).toLocaleString('es-ES') + ' k€' : v + ' €') : v } }
+      }
+    }
+  });
+  graficosVivos.push(c);
+  // tabla con los mismos datos (accesible y para copiar)
+  const caja = document.getElementById(id + '-t');
+  caja.innerHTML = `<table><thead><tr><th></th>${series.map(sr=>`<th style="text-align:right">${esc(sr.nombre)}</th>`).join('')}</tr></thead><tbody>${
+    labels.map((l, i) => `<tr><td>${esc(l)}</td>${series.map(sr=>`<td class="num">${fmt(sr.datos[i])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const b = document.querySelector(`[data-tabla="${id}"]`);
+  if (b) b.onclick = () => { const oculto = caja.classList.toggle('hidden'); b.textContent = oculto ? 'Ver datos' : 'Ocultar datos'; };
+}
+const lunesDe = d => { const x = new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+
 async function vPanel(){
   const tks = await cargar('tickets','fecha_registro');
-  let econ = '';
+  let econ = '', ps = [];
   const precios = await datosPrecios();
   if (precios) {
-    const {data:ps} = await sb.from('ticket_partidas').select('*');
+    ps = (await sb.from('ticket_partidas').select('*')).data || [];
     const tot = sumar((ps||[]).map(p=>{ const t=tks.find(x=>x.id===p.ticket_id); return calcLinea(p.cantidad, precios[p.preciario_id], t?.modalidad, cache.gastos); }));
     econ = `<div class="kpi"><small>Me paga la GVA</small><div class="v" style="font-size:24px">${eur(tot.venta)}</div></div>
       <div class="kpi"><small>Pago a contratas</small><div class="v" style="font-size:24px">${eur(tot.contrata)}</div></div>
@@ -505,10 +558,12 @@ async function vPanel(){
     ${econ}
   </div>
   <div class="kgrid">
+    ${panelGrafico('gSemana','Tickets nuevos y finalizados por semana','Últimas 12 semanas. Los finalizados se cuentan desde el 4 de diciembre de 2026, que es cuando se empezó a guardar la fecha de cierre.')}
+    ${panelGrafico('gAntig','Antigüedad de los tickets abiertos','Días desde que se registró cada ticket que sigue abierto')}
+    ${panelGrafico('gEmp','Estado por subcontrata','', Math.max(170, 40*new Set(tks.map(t=>t.empresa||'Sin indicar')).size + 70))}
+    ${panelGrafico('gTec','Estado por técnico','', Math.max(170, 40*new Set(tks.map(t=>t.tecnico||'Sin asignar')).size + 70))}
+    ${precios?panelGrafico('gDinero','Rentabilidad por mes','Mes de registro del ticket. Solo cuentan los tickets con partidas.'):''}
     <div class="panel"><h3>Por urgencia</h3>${barras(agrupa('urgencia'))}</div>
-    <div class="panel"><h3>Por estado</h3>${barras(agrupa('estado'))}</div>
-    <div class="panel"><h3>Por subcontrata</h3>${barras(agrupa('empresa'))}</div>
-    <div class="panel"><h3>Por técnico</h3>${barras(agrupa('tecnico'))}</div>
     <div class="panel"><h3>Envío a subcontratas</h3>${barras(agrupa('estado_envio'))}</div>
     <div class="panel"><h3>Certificación</h3>${barras([['Certificados',n(t=>t.certificado)],['Sin certificar',n(t=>!t.certificado)]])}</div>
   </div>
@@ -516,6 +571,7 @@ async function vPanel(){
     <div class="sub" style="margin-bottom:10px">Cuando un técnico marque un ticket como finalizado (en la web o en la hoja), se enviará un correo a esta dirección en 1 o 2 minutos. Para varias personas, sepáralas con comas. Déjalo vacío para no avisar.</div>
     <div class="filters" style="margin:0"><input id="avisoMail" type="text" placeholder="persona@elecnor.es" style="flex:1;min-width:220px"><button class="btn accent" id="avisoGuardar">Guardar</button></div></div>`:''}`;
   document.querySelectorAll('.kpi[data-fin]').forEach(k=>k.onclick=()=>{ filtro.fin=k.dataset.fin; filtro.estado='Finalizado'; ir('tickets'); });
+  pintarGraficosPanel(tks, ps, precios).catch(e=>{ console.error(e); document.querySelectorAll('canvas').forEach(c=>c.parentElement.innerHTML='<div class="sub">No se han podido cargar los gráficos. Revisa la conexión y recarga la página.</div>'); });
   if (esAdmin()) {
     sb.from('ajustes').select('email_aviso_fin').eq('id',1).maybeSingle().then(({data})=>{ $('#avisoMail').value=data?.email_aviso_fin||''; });
     $('#avisoGuardar').onclick = async () => {
@@ -524,6 +580,43 @@ async function vPanel(){
       const {error} = await sb.from('ajustes').update({email_aviso_fin: v.join(', ') || null}).eq('id',1);
       toast(error ? error.message : (v.length ? 'Guardado: se avisará a '+v.join(', ') : 'Avisos desactivados'));
     };
+  }
+}
+
+async function pintarGraficosPanel(tks, ps, precios){
+  const Chart = await cargarChart();
+  if (vista !== 'panel') return;
+  graficosVivos.forEach(c => c.destroy()); graficosVivos = [];
+  // 1. por semana
+  const hoyL = lunesDe(new Date()), semanas = [];
+  for (let i = 11; i >= 0; i--) { const d = new Date(hoyL); d.setDate(d.getDate() - 7*i); semanas.push(d); }
+  const idx = f => { if (!f) return -1; const l = +lunesDe(f); return semanas.findIndex(s => +s === l); };
+  const nuevos = semanas.map(() => 0), cerrados = semanas.map(() => 0);
+  tks.forEach(t => { const a = idx(t.fecha_registro); if (a >= 0) nuevos[a]++; const b = t.estado==='Finalizado' ? idx(t.finalizado_en) : -1; if (b >= 0) cerrados[b]++; });
+  dibujarGrafico(Chart, 'gSemana', { labels: semanas.map(s => s.toLocaleDateString('es-ES', { day:'numeric', month:'short' })),
+    series: [{ nombre: 'Nuevos', datos: nuevos }, { nombre: 'Finalizados', datos: cerrados }] });
+  // 2. antigüedad de abiertos
+  const tramos = [['0–7 días',0,7],['8–15 días',8,15],['16–30 días',16,30],['31–60 días',31,60],['Más de 60 días',61,1e9]];
+  const ab = tks.filter(t => t.estado !== 'Finalizado').map(t => Math.floor((Date.now() - new Date(t.fecha_registro)) / 864e5));
+  dibujarGrafico(Chart, 'gAntig', { labels: tramos.map(t => t[0]), series: [{ nombre: 'Tickets abiertos', datos: tramos.map(([,a,b]) => ab.filter(d => d >= a && d <= b).length) }] });
+  // 3 y 4. estado por subcontrata / técnico (apilado)
+  const porEstado = (campo, vacio) => {
+    const nombres = Object.entries(tks.reduce((m,t) => { const k = t[campo] || vacio; m[k] = (m[k]||0) + 1; return m; }, {})).sort((a,b) => b[1]-a[1]).map(x => x[0]);
+    return { labels: nombres, apilado: true, horizontal: true,
+      series: ESTADOS.map(e => ({ nombre: e, color: COLOR_ESTADO[e], datos: nombres.map(nm => tks.filter(t => (t[campo]||vacio) === nm && t.estado === e).length) })) };
+  };
+  dibujarGrafico(Chart, 'gEmp', porEstado('empresa', 'Sin indicar'));
+  dibujarGrafico(Chart, 'gTec', porEstado('tecnico', 'Sin asignar'));
+  // 5. dinero por mes (solo administradores)
+  if (precios && document.getElementById('gDinero')) {
+    const porMes = {};
+    tks.forEach(t => { const ls = ps.filter(p => p.ticket_id === t.id); if (!ls.length || !t.fecha_registro) return;
+      const m = t.fecha_registro.slice(0,7); (porMes[m] = porMes[m] || []).push(...ls.map(p => calcLinea(p.cantidad, precios[p.preciario_id], t.modalidad, cache.gastos))); });
+    const meses = Object.keys(porMes).sort().slice(-12), tot = meses.map(m => sumar(porMes[m]));
+    if (!meses.length) { document.getElementById('gDinero').parentElement.innerHTML = '<div class="sub">Todavía no hay tickets con partidas. Añádelas en cada ticket, en «Partidas instaladas».</div>'; return; }
+    const r2 = v => Math.round(v * 100) / 100;
+    dibujarGrafico(Chart, 'gDinero', { euros: true, labels: meses.map(m => new Date(m + '-01T00:00').toLocaleDateString('es-ES', { month:'short', year:'2-digit' })),
+      series: [{ nombre: 'Me paga la GVA', datos: tot.map(x => r2(x.venta)) }, { nombre: 'Pago a contratas', datos: tot.map(x => r2(x.contrata)) }, { nombre: 'Beneficio', datos: tot.map(x => r2(x.beneficio)) }] });
   }
 }
 

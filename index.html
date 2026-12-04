@@ -222,6 +222,7 @@ const ico = {
   tecnicos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 8M22 21c0-3-1.5-5-4-5.6"/></svg>',
   sedes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.3 7-12a7 7 0 0 0-14 0c0 5.7 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
   preciario:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12 12 20l-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
+  rentabilidad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>',
   importar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>',
   user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
   cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -274,16 +275,16 @@ sb.auth.onAuthStateChange(async (ev, session) => {
 
 /* ---------- Navigation ---------- */
 const SECCIONES = [
-  ['tickets','Tickets'],['panel','Panel KPI'],null,['empresas','Empresas'],['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario'],
+  ['tickets','Tickets'],['panel','Panel KPI'],['rentabilidad','Rentabilidad','admin'],null,['empresas','Empresas'],['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario'],
 ];
 function pintarNav(){
-  const items = SECCIONES.slice(); if (esAdmin()) items.push(null, ['importar','Importar fotos']);
+  const items = SECCIONES.filter(i=>!i||i[2]!=='admin'||esAdmin());
   $('#nav').innerHTML = items.map(i => i ? `<button data-v="${i[0]}" class="${vista===i[0]?'on':''}">${ico[i[0]]}${i[1]}</button>` : '<div class="sep"></div>').join('');
-  $('#tabbar').innerHTML = [['tickets','Tickets'],['panel','Panel'],['empresas','Empresas'],['mas','Más']].map(i => `<button data-v="${i[0]}" class="${vista===i[0]||(i[0]==='mas'&&['tecnicos','sedes','preciario','importar'].includes(vista))?'on':''}">${i[0]==='mas'?ico.preciario:ico[i[0]]}${i[1]}</button>`).join('');
+  $('#tabbar').innerHTML = [['tickets','Tickets'],['panel','Panel'],['empresas','Empresas'],['mas','Más']].map(i => `<button data-v="${i[0]}" class="${vista===i[0]||(i[0]==='mas'&&['tecnicos','sedes','preciario','rentabilidad'].includes(vista))?'on':''}">${i[0]==='mas'?ico.preciario:ico[i[0]]}${i[1]}</button>`).join('');
   document.querySelectorAll('#nav button,#tabbar button').forEach(b => b.onclick = () => b.dataset.v==='mas' ? menuMas() : ir(b.dataset.v));
 }
 function menuMas(){
-  const ops=[['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario']]; if(esAdmin()) ops.push(['importar','Importar fotos']);
+  const ops=[['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario']]; if(esAdmin()) ops.unshift(['rentabilidad','Rentabilidad']);
   modal(`<h3>Más secciones</h3><div class="bars" style="margin-top:12px">${ops.map(o=>`<button class="btn ghost" data-v="${o[0]}" style="justify-content:flex-start">${ico[o[0]]} ${o[1]}</button>`).join('')}</div>`, null);
   document.querySelectorAll('.modal [data-v]').forEach(b=>b.onclick=()=>{cerrarModal();ir(b.dataset.v)});
 }
@@ -360,13 +361,13 @@ async function vTicket(id){
     <div><small>Correo asignado</small>${esc(t.correo_asignado||'—')}</div>
     <div><small>Fecha de registro</small>${fmtFH(t.fecha_registro)}</div>
     <div><small>Contacto en sede</small>${esc(t.contacto_sede||'—')}</div>
-    <div><small>Importe preciario (MO+Mat)</small>${eur(t.coste)}</div>
+    <div><small>Coste preciario (hoja)</small>${eur(t.coste)}</div>
     <div><small>Envío</small>${t.estado_envio==='Enviado'?`<span class="badge b-env">Enviado ${fmtFH(t.enviado_en)}</span>`:'<span class="badge b-noenv">Pendiente</span>'}</div>
     <div><small>Archivo de origen</small>${esc(t.archivo_origen||'—')}</div>
   </div></div>
   <div class="panel"><h3>Trabajos a realizar</h3><div class="pre">${esc(t.trabajos||'—')}</div></div>
   <div class="panel"><h3>Notas / proceso de los trabajos</h3><div class="pre">${esc(t.descripcion||'—')}</div></div>
-  <div class="panel"><h3>Partidas del preciario</h3><div id="partidas"><div class="sub">Cargando…</div></div></div>
+  <div class="panel"><h3>Partidas instaladas</h3><div id="partidas"><div class="sub">Cargando…</div></div></div>
   <div class="panel"><div class="row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="margin:0">Fotografías (${fotos.length})</h3>
     <label class="btn ghost sm" style="margin:0;text-transform:none;letter-spacing:0;color:var(--navy)">${ico.cam.replace('<svg','<svg width="16" height="16"')} Añadir fotos<input type="file" accept="image/*" multiple capture="environment" id="subir" hidden></label></div>
     <div class="photos" id="fotos">${fotos.length?'':'<div class="sub">Sin fotos todavía.</div>'}</div></div>
@@ -458,7 +459,7 @@ async function vPanel(){
     <div class="kpi"><small>Urgencia alta abiertos</small><div class="v c-alta">${n(t=>t.urgencia==='ALTA'&&t.estado!=='Finalizado')}</div></div>
     <div class="kpi"><small>Finalizados</small><div class="v c-fin">${n(t=>t.estado==='Finalizado')}</div></div>
     <div class="kpi"><small>Días medios abiertos</small><div class="v">${dias}</div></div>
-    <div class="kpi"><small>Importe preciario (MO+Mat)</small><div class="v" style="font-size:24px">${eur(tks.reduce((s,t)=>s+Number(t.coste||0),0))}</div></div>
+    <div class="kpi"><small>Coste preciario (hoja)</small><div class="v" style="font-size:24px">${eur(tks.reduce((s,t)=>s+Number(t.coste||0),0))}</div></div>
   </div>
   <div class="kgrid">
     <div class="panel"><h3>Por urgencia</h3>${barras(agrupa('urgencia'))}</div>
@@ -502,64 +503,137 @@ async function vCatalogo(tabla){
 }
 
 
+/* ---------- Rentabilidad: cálculo ---------- */
+// MO+MAT: la contrata pone mano de obra y material. MO: la contrata solo pone la mano de obra y el material lo pongo yo.
+// Igual que el Excel: gastos = % sobre la venta (sin el material, en modalidad MO).
+async function datosPrecios(){
+  if (!esAdmin()) return null;
+  if (!cache.precios){ const [{data:p},{data:a}] = await Promise.all([sb.from('preciario_precios').select('*'), sb.from('ajustes').select('*').eq('id',1).maybeSingle()]);
+    cache.precios = Object.fromEntries((p||[]).map(x=>[x.preciario_id,x])); cache.gastos = Number(a?.gastos_pct ?? 15.43)/100; }
+  return cache.precios;
+}
+function calcLinea(q, pr, modalidad, g){
+  pr = pr || {}; q = Number(q)||0;
+  const venta = q*Number(pr.venta_gva||0);
+  const material = modalidad==='MO' ? q*Number(pr.coste_material||0)*(1+g) : 0;
+  const contrata = q*Number((modalidad==='MO'?pr.precio_mo:pr.precio_mo_mat)||0);
+  const gastos = g*(venta-material);
+  const beneficio = venta - material - contrata - gastos;
+  return {venta, material, contrata, gastos, beneficio, margen: venta>0 ? beneficio/venta : 0};
+}
+function sumar(ls){ const t={venta:0,material:0,contrata:0,gastos:0,beneficio:0}; ls.forEach(l=>{for(const k in t) t[k]+=l[k]}); t.margen=t.venta>0?t.beneficio/t.venta:0; return t; }
+const pct = x => (x*100).toLocaleString('es-ES',{maximumFractionDigits:1})+' %';
+const colM = m => m<0 ? 'var(--alta)' : m<0.10 ? 'var(--media)' : 'var(--fin)';
+
 /* ---------- Partidas por ticket ---------- */
 async function pintarPartidas(t, puede){
-  const [pre, {data:ps}] = await Promise.all([cache.preciario || cargar('preciario','item'), sb.from('ticket_partidas').select('*').eq('ticket_id',t.id).order('id')]);
+  const [pre, {data:ps}, precios] = await Promise.all([cache.preciario || cargar('preciario','item'), sb.from('ticket_partidas').select('*').eq('ticket_id',t.id).order('id'), datosPrecios()]);
   const porId = Object.fromEntries(pre.map(p=>[p.id,p]));
-  const tMO = ps.reduce((s,p)=>s+p.cantidad*Number(porId[p.preciario_id]?.precio_mo||0),0);
-  const tMM = ps.reduce((s,p)=>s+p.cantidad*Number(porId[p.preciario_id]?.precio_mo_mat||0),0);
-  $('#partidas').innerHTML = `${ps.length?`<table class="partidas"><thead><tr><th>Partida</th><th>Ud.</th><th>Cantidad</th><th style="text-align:right">MO</th><th style="text-align:right">MO + Mat</th>${puede?'<th></th>':''}</tr></thead><tbody>
-    ${ps.map(p=>{const x=porId[p.preciario_id]||{};return `<tr><td>${esc(x.descripcion)}<div class="cat">${esc(x.categoria||'')}</div></td><td>${esc(x.ud||'')}</td>
+  const adm = !!precios, g = cache.gastos;
+  const lineas = ps.map(p=>({p, x:porId[p.preciario_id]||{}, c: adm ? calcLinea(p.cantidad, precios[p.preciario_id], t.modalidad, g) : null}));
+  const tot = adm ? sumar(lineas.map(l=>l.c)) : null;
+  $('#partidas').innerHTML = `
+    ${adm?`<div class="filters" style="margin-top:0"><span class="sub">La contrata pone:</span><div class="tabs" id="modal"><button data-m="MO+MAT" class="${t.modalidad!=='MO'?'on':''}">Mano de obra + material</button><button data-m="MO" class="${t.modalidad==='MO'?'on':''}">Solo mano de obra</button></div></div>`:''}
+    ${ps.length?`<div style="overflow-x:auto"><table class="partidas"><thead><tr><th>Partida</th><th>Ud.</th><th>Cantidad</th>${adm?'<th style="text-align:right">Pago contrata</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Beneficio</th><th style="text-align:right">Margen</th>':''}${puede?'<th></th>':''}</tr></thead><tbody>
+    ${lineas.map(({p,x,c})=>`<tr><td>${esc(x.descripcion)}<div class="cat">${esc(x.categoria||'')}</div></td><td>${esc(x.ud||'')}</td>
       <td>${puede?`<input type="number" min="0" step="0.01" value="${p.cantidad}" data-q="${p.id}">`:p.cantidad}</td>
-      <td class="num">${eur(p.cantidad*x.precio_mo)}</td><td class="num">${eur(p.cantidad*x.precio_mo_mat)}</td>
-      ${puede?`<td><button class="btn danger sm" data-dp="${p.id}">Quitar</button></td>`:''}</tr>`}).join('')}</tbody></table>`:'<div class="sub">Aún no hay partidas en este ticket.</div>'}
-    <div class="tot"><div><small>Total mano de obra</small><b>${eur(tMO)}</b></div><div><small>Total MO + material</small><b style="color:var(--navy)">${eur(tMM)}</b></div></div>
-    ${puede?`<div class="filters" style="margin:16px 0 0"><input class="search" id="pNueva" list="dlPre" placeholder="Añadir partida: escribe para buscar…"><input id="pCant" type="number" min="0" step="0.01" value="1" style="max-width:110px"><button class="btn" id="pAdd">${ico.mas} Añadir</button></div>
+      ${adm?`<td class="num">${eur(c.contrata)}</td><td class="num">${eur(c.venta)}</td><td class="num" style="color:${colM(c.margen)}">${eur(c.beneficio)}</td><td class="num" style="color:${colM(c.margen)}">${pct(c.margen)}</td>`:''}
+      ${puede?`<td><button class="btn danger sm" data-dp="${p.id}">Quitar</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="sub">Aún no hay partidas en este ticket.</div>'}
+    ${adm&&ps.length?`<div class="kpis" style="margin:16px 0 0">
+      <div class="kpi"><small>Me paga la GVA</small><div class="v" style="font-size:22px">${eur(tot.venta)}</div></div>
+      <div class="kpi"><small>Pago a la contrata</small><div class="v" style="font-size:22px">${eur(tot.contrata)}</div></div>
+      ${t.modalidad==='MO'?`<div class="kpi"><small>Material (lo pongo yo)</small><div class="v" style="font-size:22px">${eur(tot.material)}</div></div>`:''}
+      <div class="kpi"><small>Gastos (${pct(g)})</small><div class="v" style="font-size:22px">${eur(tot.gastos)}</div></div>
+      <div class="kpi"><small>Beneficio</small><div class="v" style="font-size:22px;color:${colM(tot.margen)}">${eur(tot.beneficio)}</div></div>
+      <div class="kpi"><small>Margen</small><div class="v" style="font-size:22px;color:${colM(tot.margen)}">${pct(tot.margen)}</div></div></div>`:''}
+    ${puede?`<div class="filters" style="margin:16px 0 0"><input class="search" id="pNueva" list="dlPre" placeholder="Añadir partida instalada: escribe para buscar…"><input id="pCant" type="number" min="0" step="0.01" value="1" style="max-width:110px"><button class="btn" id="pAdd">${ico.mas} Añadir</button></div>
       <datalist id="dlPre">${pre.map(p=>`<option value="${esc(p.descripcion)}">`).join('')}</datalist>`:''}`;
-  const recalcular = async () => {
-    const {data} = await sb.from('ticket_partidas').select('cantidad,preciario_id').eq('ticket_id',t.id);
-    const total = data.reduce((s,p)=>s+p.cantidad*Number(porId[p.preciario_id]?.precio_mo_mat||0),0);
-    await sb.from('tickets').update({coste: data.length?Math.round(total*100)/100:null}).eq('id',t.id);
-    pintarPartidas(t, puede);
-  };
+  const repintar = () => pintarPartidas(t, puede);
+  if (adm) document.querySelectorAll('#modal button').forEach(b=>b.onclick=async()=>{ const {error}=await sb.from('tickets').update({modalidad:b.dataset.m}).eq('id',t.id); if(error) return toast(error.message); t.modalidad=b.dataset.m; repintar(); });
   if (!puede) return;
   $('#pAdd').onclick = async () => {
     const p = pre.find(x=>x.descripcion===$('#pNueva').value); if(!p) return toast('Elige una partida de la lista');
     const {error} = await sb.from('ticket_partidas').insert({ticket_id:t.id, preciario_id:p.id, cantidad:Number($('#pCant').value)||1});
-    if (error) return toast(error.message); recalcular();
+    if (error) return toast(error.message); repintar();
   };
-  document.querySelectorAll('[data-q]').forEach(i=>i.onchange=async()=>{ await sb.from('ticket_partidas').update({cantidad:Number(i.value)||0}).eq('id',i.dataset.q); recalcular(); });
-  document.querySelectorAll('[data-dp]').forEach(b=>b.onclick=async()=>{ await sb.from('ticket_partidas').delete().eq('id',b.dataset.dp); recalcular(); });
+  document.querySelectorAll('[data-q]').forEach(i=>i.onchange=async()=>{ await sb.from('ticket_partidas').update({cantidad:Number(i.value)||0}).eq('id',i.dataset.q); repintar(); });
+  document.querySelectorAll('[data-dp]').forEach(b=>b.onclick=async()=>{ await sb.from('ticket_partidas').delete().eq('id',b.dataset.dp); repintar(); });
 }
 
 /* ---------- Preciario ---------- */
 async function vPreciario(){
-  const filas = await cargar('preciario','item');
-  let q='', cat='', modo='ambos';
+  const [filas, precios] = await Promise.all([cargar('preciario','item'), datosPrecios()]);
+  const adm = !!precios, g = cache.gastos;
+  let q='', cat='';
   const cats = [...new Set(filas.map(f=>f.categoria).filter(Boolean))].sort();
-  $('#main').innerHTML = `<div class="top"><div><h2>Preciario</h2><div class="sub">Mano de obra (Castellón) y mano de obra + material (GVA 26/27) · ${filas.length} partidas</div></div>${esAdmin()?`<button class="btn accent" id="nuevo">${ico.mas} Añadir</button>`:''}</div>
-   <div class="filters"><div class="tabs" id="modo"><button data-m="ambos" class="on">Ambos</button><button data-m="mo">Mano de obra</button><button data-m="mm">MO + Material</button></div></div>
-   <div class="filters"><input class="search" id="q" placeholder="Buscar partida…"><select id="cat"><option value="">Todas las categorías</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div><div id="tabla"></div>`;
+  $('#main').innerHTML = `<div class="top"><div><h2>Preciario</h2><div class="sub">${filas.length} partidas${adm?' · pago a contrata (PDF Castellón y GVA 26/27), venta GVA y material (Excel)':''}</div></div>${adm?`<button class="btn accent" id="nuevo">${ico.mas} Añadir</button>`:''}</div>
+   <div class="filters"><input class="search" id="q" placeholder="Buscar partida…"><select id="cat"><option value="">Todas las categorías</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div><div id="tabla" style="overflow-x:auto"></div>`;
   const pintar = () => {
     const f = filas.filter(r => (!cat||r.categoria===cat) && (!q || r.descripcion.toLowerCase().includes(q)));
-    $('#tabla').innerHTML = `<table><thead><tr><th>Nº</th><th>Partida</th><th>Ud.</th>${modo!=='mm'?'<th style="text-align:right">Mano de obra</th>':''}${modo!=='mo'?'<th style="text-align:right">MO + Material</th>':''}${esAdmin()?'<th></th>':''}</tr></thead><tbody>${
-      f.map(r=>`<tr><td>${r.item??''}</td><td>${esc(r.descripcion)}<div class="cat">${esc(r.categoria||'')}</div></td><td>${esc(r.ud||'')}</td>
-        ${modo!=='mm'?`<td class="num">${eur(r.precio_mo)}</td>`:''}${modo!=='mo'?`<td class="num"><b>${eur(r.precio_mo_mat)}</b></td>`:''}
-        ${esAdmin()?`<td><div class="actions"><button class="btn ghost sm" data-ed="${r.id}">Editar</button></div></td>`:''}</tr>`).join('') || '<tr><td colspan="6" class="sub">Sin resultados</td></tr>'}</tbody></table>`;
+    $('#tabla').innerHTML = `<table><thead><tr><th>Nº</th><th>Partida</th><th>Ud.</th>${adm?'<th style="text-align:right">Contrata MO</th><th style="text-align:right">Contrata MO+Mat</th><th style="text-align:right">Material</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Margen MO+Mat</th><th style="text-align:right">Margen solo MO</th><th></th>':''}</tr></thead><tbody>${
+      f.map(r=>{ const p=precios?.[r.id]; const a=adm?calcLinea(1,p,'MO+MAT',g):null, b=adm?calcLinea(1,p,'MO',g):null;
+        return `<tr><td>${r.item??''}</td><td>${esc(r.descripcion)}<div class="cat">${esc(r.categoria||'')}</div></td><td>${esc(r.ud||'')}</td>
+        ${adm?`<td class="num">${eur(p?.precio_mo)}</td><td class="num">${eur(p?.precio_mo_mat)}</td><td class="num">${eur(p?.coste_material)}</td><td class="num"><b>${eur(p?.venta_gva)}</b></td>
+        <td class="num" style="color:${colM(a.margen)}">${pct(a.margen)}</td><td class="num" style="color:${colM(b.margen)}">${pct(b.margen)}</td>
+        <td><div class="actions"><button class="btn ghost sm" data-ed="${r.id}">Editar</button></div></td>`:''}</tr>`}).join('') || '<tr><td colspan="10" class="sub">Sin resultados</td></tr>'}</tbody></table>`;
     document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>form(filas.find(r=>r.id==b.dataset.ed)));
   };
-  document.querySelectorAll('#modo button').forEach(b=>b.onclick=()=>{modo=b.dataset.m;document.querySelectorAll('#modo button').forEach(x=>x.classList.toggle('on',x===b));pintar();});
   $('#q').oninput = e => { q=e.target.value.toLowerCase(); pintar(); };
   $('#cat').onchange = e => { cat=e.target.value; pintar(); };
-  if (esAdmin()) $('#nuevo').onclick = () => form(null);
+  if (adm) $('#nuevo').onclick = () => form(null);
   function form(r){
-    const C=[['item','Nº','number'],['descripcion','Partida'],['ud','Unidad'],['categoria','Categoría'],['precio_mo','Precio mano de obra (€)','number'],['precio_mo_mat','Precio MO + material (€)','number']];
-    modal(`<h3>${r?'Editar':'Añadir'} partida</h3>${C.map(([k,l,t])=>`<label>${l}</label><input id="c_${k}" type="${t||'text'}" step="0.01" value="${esc(r?.[k]??'')}">`).join('')}`,
-      async () => { const d={}; C.forEach(([k,,t])=>{const v=$('#c_'+k).value.trim(); d[k]=v===''?null:(t?Number(v):v)});
+    const p = r ? precios[r.id]||{} : {};
+    const C=[['item','Nº','number',r],['descripcion','Partida','',r],['ud','Unidad','',r],['categoria','Categoría','',r],
+      ['precio_mo','Pago contrata · solo mano de obra (€)','number',p],['precio_mo_mat','Pago contrata · mano de obra + material (€)','number',p],
+      ['coste_material','Coste del material (€)','number',p],['venta_gva','Me paga la GVA (€)','number',p]];
+    modal(`<h3>${r?'Editar':'Añadir'} partida</h3>${C.map(([k,l,t,o])=>`<label>${l}</label><input id="c_${k}" type="${t||'text'}" step="0.01" value="${esc(o?.[k]??'')}">`).join('')}`,
+      async () => { const v=k=>{const x=$('#c_'+k).value.trim();return x===''?null:x};
+        const d={item:v('item')&&Number(v('item')),descripcion:v('descripcion'),ud:v('ud'),categoria:v('categoria')};
         if(!d.descripcion){toast('La partida necesita nombre');return false}
-        const res = r ? await sb.from('preciario').update(d).eq('id',r.id) : await sb.from('preciario').insert(d);
-        if (res.error){ toast(res.error.message); return false; } cache.preciario=null; toast('Guardado'); vPreciario(); }, 'Guardar');
+        const res = r ? await sb.from('preciario').update(d).eq('id',r.id).select().single() : await sb.from('preciario').insert(d).select().single();
+        if (res.error){ toast(res.error.message); return false; }
+        const pr={preciario_id:res.data.id}; ['precio_mo','precio_mo_mat','coste_material','venta_gva'].forEach(k=>pr[k]=v(k)===null?null:Number(v(k)));
+        const r2 = await sb.from('preciario_precios').upsert(pr); if (r2.error){ toast(r2.error.message); return false; }
+        cache.preciario=null; cache.precios=null; toast('Guardado'); vPreciario(); }, 'Guardar');
   }
+  pintar();
+}
+
+/* ---------- Rentabilidad (admin) ---------- */
+async function vRentabilidad(){
+  const [tks, pre, {data:ps}, precios] = await Promise.all([cargar('tickets','fecha_registro'), cache.preciario||cargar('preciario','item'), sb.from('ticket_partidas').select('*'), datosPrecios()]);
+  if (!precios) return ir('tickets');
+  let fEst='', fEmp='', fMes='';
+  const meses = [...new Set(tks.map(t=>t.fecha_registro?.slice(0,7)).filter(Boolean))].sort().reverse();
+  const emps = [...new Set(tks.map(t=>t.empresa).filter(Boolean))].sort();
+  $('#main').innerHTML = `<div class="top"><div><h2>Rentabilidad</h2><div class="sub">Lo que pagas a la contrata, lo que te paga la GVA y el margen de cada ticket</div></div>
+    <div class="actions"><span class="sub">Gastos sobre la venta</span><input id="gpct" type="number" step="0.01" value="${(cache.gastos*100).toFixed(2)}" style="width:90px"><span class="sub">%</span></div></div>
+   <div class="filters"><select id="fe"><option value="">Todos los estados</option>${ESTADOS.map(e=>`<option>${e}</option>`).join('')}</select>
+     <select id="fc"><option value="">Todas las contratas</option>${emps.map(e=>`<option>${esc(e)}</option>`).join('')}</select>
+     <select id="fm"><option value="">Todos los meses</option>${meses.map(m=>`<option value="${m}">${new Date(m+'-01').toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</option>`).join('')}</select></div>
+   <div class="kpis" id="rk"></div><div class="panel" id="rc"></div><div id="rt" style="overflow-x:auto"></div>`;
+  const pintar = () => {
+    const g = cache.gastos;
+    const filas = tks.filter(t=>(!fEst||t.estado===fEst)&&(!fEmp||t.empresa===fEmp)&&(!fMes||t.fecha_registro?.startsWith(fMes)))
+      .map(t=>({t, r: sumar(ps.filter(p=>p.ticket_id===t.id).map(p=>calcLinea(p.cantidad, precios[p.preciario_id], t.modalidad, g))), n: ps.filter(p=>p.ticket_id===t.id).length}));
+    const con = filas.filter(f=>f.n), tot = sumar(con.map(f=>f.r));
+    $('#rk').innerHTML = `<div class="kpi"><small>Me paga la GVA</small><div class="v" style="font-size:24px">${eur(tot.venta)}</div></div>
+      <div class="kpi"><small>Pago a contratas</small><div class="v" style="font-size:24px">${eur(tot.contrata)}</div></div>
+      <div class="kpi"><small>Material propio</small><div class="v" style="font-size:24px">${eur(tot.material)}</div></div>
+      <div class="kpi"><small>Gastos</small><div class="v" style="font-size:24px">${eur(tot.gastos)}</div></div>
+      <div class="kpi"><small>Beneficio</small><div class="v" style="font-size:24px;color:${colM(tot.margen)}">${eur(tot.beneficio)}</div></div>
+      <div class="kpi"><small>Margen</small><div class="v" style="font-size:24px;color:${colM(tot.margen)}">${pct(tot.margen)}</div></div>`;
+    const porEmp = {}; con.forEach(f=>{const k=f.t.empresa||'Sin contrata'; (porEmp[k]=porEmp[k]||[]).push(f.r)});
+    $('#rc').innerHTML = `<h3>Por contrata</h3>${Object.keys(porEmp).length?`<table><thead><tr><th>Contrata</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Pago contrata</th><th style="text-align:right">Beneficio</th><th style="text-align:right">Margen</th></tr></thead><tbody>${
+      Object.entries(porEmp).map(([k,v])=>{const s=sumar(v);return `<tr><td>${esc(k)}</td><td class="num">${eur(s.venta)}</td><td class="num">${eur(s.contrata)}</td><td class="num" style="color:${colM(s.margen)}">${eur(s.beneficio)}</td><td class="num" style="color:${colM(s.margen)}">${pct(s.margen)}</td></tr>`}).join('')}</tbody></table>`:'<div class="sub">Todavía no hay tickets con partidas. Añádelas en cada ticket, en «Partidas del preciario».</div>'}`;
+    $('#rt').innerHTML = `<table><thead><tr><th>Ticket</th><th>Contrata</th><th>Modalidad</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Pago contrata</th><th style="text-align:right">Beneficio</th><th style="text-align:right">Margen</th></tr></thead><tbody>${
+      filas.map(({t,r,n})=>`<tr data-id="${t.id}" style="cursor:pointer"><td><b>${esc(t.codigo)}</b><div class="cat">${esc(t.sede||'')}</div></td><td>${esc(t.empresa||'—')}</td><td>${t.modalidad==='MO'?'Solo MO':'MO + material'}</td>
+        ${n?`<td class="num">${eur(r.venta)}</td><td class="num">${eur(r.contrata)}</td><td class="num" style="color:${colM(r.margen)}">${eur(r.beneficio)}</td><td class="num" style="color:${colM(r.margen)}">${pct(r.margen)}</td>`:'<td colspan="4" class="sub" style="text-align:right">Sin partidas</td>'}</tr>`).join('')}</tbody></table>`;
+    document.querySelectorAll('#rt tr[data-id]').forEach(tr=>tr.onclick=()=>ir('ticket',tr.dataset.id));
+  };
+  $('#fe').onchange=e=>{fEst=e.target.value;pintar()}; $('#fc').onchange=e=>{fEmp=e.target.value;pintar()}; $('#fm').onchange=e=>{fMes=e.target.value;pintar()};
+  $('#gpct').onchange=async e=>{ const v=Number(e.target.value); if(!(v>=0&&v<100)) return toast('Porcentaje no válido');
+    const {error}=await sb.from('ajustes').update({gastos_pct:v}).eq('id',1); if(error) return toast(error.message); cache.gastos=v/100; toast('Gastos actualizados'); pintar(); };
   pintar();
 }
 
@@ -596,7 +670,7 @@ function modal(html, onOk, okTxt){
 }
 function cerrarModal(){ document.querySelector('.modal')?.remove(); }
 
-const VISTAS = { tickets:vTickets, ticket:vTicket, panel:vPanel, importar:vImportar,
+const VISTAS = { tickets:vTickets, ticket:vTicket, panel:vPanel, importar:vImportar, rentabilidad:vRentabilidad,
   empresas:()=>vCatalogo('empresas'), tecnicos:()=>vCatalogo('tecnicos'), sedes:()=>vCatalogo('sedes'), preciario:vPreciario };
 
 const { data:{ session } } = await sb.auth.getSession();

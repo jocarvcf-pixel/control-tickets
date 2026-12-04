@@ -673,6 +673,14 @@ const f=await fetch(a.content,{credentials:'include'});if(!f.ok){log('&nbsp;· '
 await api({accion:'archivo',codigo:key,destino:'ARCHIVOS',nombre:a.filename,mime:a.mimeType,base64:await b64(await f.blob())});n++}
 log('&nbsp;· '+n+' imágenes y planos → ARCHIVOS ✓');await api({accion:'terminado',codigo:key,archivos:n+1})}
 if(p.nuevos.length)log('<br><b>Hecho.</b> En 1 o 2 minutos estarán en WORDS y ARCHIVOS. Después pulsa «Ejecutar Proceso Completo» en la hoja.');
+const t=document.createElement('button');t.textContent='🧪 Probar con un ticket que ya existe';t.style.cssText='margin:12px 8px 0 0;padding:6px 12px;border:1px solid #f57c00;border-radius:8px;background:#fff;color:#f57c00;cursor:pointer';box.appendChild(t);
+t.onclick=async()=>{const key=(prompt('Código del ticket para la prueba (por ejemplo GESTIC-1765342).\\nSe copiará a la carpeta PRUEBA_JIRA del Drive, NO a WORDS ni ARCHIVOS, así que no afecta a la hoja.','GESTIC-')||'').trim().toUpperCase();if(!key)return;
+try{log('<br><b>PRUEBA · '+key+'</b>');const r2=await fetch('/rest/api/2/issue/'+key+'?fields=summary,attachment',{headers:{Accept:'application/json'}});const is=await r2.json();if(!r2.ok)throw new Error('No encuentro '+key+' en Jira');
+const w=await fetch('/si/jira.issueviews:issue-word/'+key+'/'+key+'.doc',{credentials:'include'});
+if(w.ok){const wb=await w.blob();await api({accion:'archivo',prueba:true,codigo:key,destino:'WORDS',nombre:key+'.doc',mime:'application/msword',base64:await b64(wb)});log('&nbsp;· Word ✓ ('+Math.round(wb.size/1024)+' KB)')}else log('<span style="color:#c00">&nbsp;· Word: error '+w.status+'</span>');
+let n=0;for(const a of is.fields.attachment||[]){if(!/^image\/|pdf/i.test(a.mimeType))continue;const f=await fetch(a.content,{credentials:'include'});if(!f.ok)continue;
+await api({accion:'archivo',prueba:true,codigo:key,destino:'ARCHIVOS',nombre:a.filename,mime:a.mimeType,base64:await b64(await f.blob())});n++;log('&nbsp;· '+a.filename+' ✓')}
+log('<b>Prueba hecha:</b> Word + '+n+' adjuntos. En 1 o 2 minutos estarán en la carpeta <b>PRUEBA_JIRA</b> del Drive. Bórrala cuando acabes.')}catch(e){log('<span style="color:#c00">Error: '+e.message+'</span>')}};
 }catch(e){log('<span style="color:#c00">Error: '+e.message+'</span>')}
 const x=document.createElement('button');x.textContent='Cerrar';x.style.cssText='margin-top:12px;padding:6px 14px;border:0;border-radius:8px;background:#003f87;color:#fff;cursor:pointer';x.onclick=()=>box.remove();box.appendChild(x);
 })();`;

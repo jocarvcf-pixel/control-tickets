@@ -291,7 +291,8 @@ sb.auth.onAuthStateChange(async (ev, session) => {
     if (p) { const { error } = await sb.auth.updateUser({ password: p }); alert(error ? error.message : 'Contraseña actualizada.'); }
   }
   if (!session) { perfil=null; $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); return; }
-  const { data } = await sb.from('perfiles').select('*').eq('user_id', session.user.id).maybeSingle();
+  let { data } = await sb.from('perfiles').select('*').eq('user_id', session.user.id).maybeSingle();
+  if (!data && (await sb.rpc('asegurar_perfil')).data) data = (await sb.from('perfiles').select('*').eq('user_id', session.user.id).maybeSingle()).data;
   if (!data) { await sb.auth.signOut(); lmsg('Tu correo no está autorizado. Pide al administrador que te dé de alta como técnico.', true); return; }
   perfil = data;
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');

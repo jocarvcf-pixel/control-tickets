@@ -408,7 +408,18 @@ async function vTicket(id){
   $('#volver').onclick = () => ir('tickets');
   if ($('#editar')) $('#editar').onclick = () => editarTicket(t);
   if ($('#finalizar')) $('#finalizar').onclick = async () => { const {error}=await sb.from('tickets').update({estado:'Finalizado'}).eq('id',t.id); error?toast(error.message):(toast('Ticket finalizado'),ir('ticket',t.id)); };
-  if ($('#borrar')) $('#borrar').onclick = () => modal(`<h3>¿Eliminar ${esc(t.codigo)}?</h3><p class="sub">Se borrarán el ticket y sus fotos. No se puede deshacer.</p>`, async ()=>{ const {error}=await sb.from('tickets').delete().eq('id',t.id); if(error) return toast(error.message); toast('Ticket eliminado'); ir('tickets'); }, 'Eliminar');
+  if ($('#borrar')) $('#borrar').onclick = () => modal(`<h3>¿Eliminar ${esc(t.codigo)} por completo?</h3>
+    <p class="sub">Se borrará en todas partes:</p>
+    <ul class="sub" style="margin:6px 0 10px 18px;padding:0;line-height:1.6">
+      <li>En la web: el ticket, sus fotos, planos y partidas.</li>
+      <li>En el Excel: sus filas de «Control de Tickets», «ASIGNACION TICKETS», «Envío de Tickets», «FOTOS_TICKETS» y el log.</li>
+      <li>En el Drive: el Word, el PDF y las carpetas ARCHIVOS/${esc(t.codigo)} y Fotos_Tickets/${esc(t.codigo)}. Van a la papelera del Drive, que se vacía sola a los 30 días.</li>
+    </ul>
+    <p class="sub">El Excel y el Drive se limpian en 1 o 2 minutos. No se puede deshacer desde la web.</p>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--text)"><input type="checkbox" id="confBorrar" style="width:auto"> Sí, quiero borrar ${esc(t.codigo)} de todas partes</label>`,
+    async ()=>{ if(!$('#confBorrar').checked) { toast('Marca la casilla para confirmar'); return false; }
+      const {error}=await sb.rpc('borrar_ticket',{p_id:t.id}); if(error) return toast(error.message);
+      toast(`${t.codigo} borrado. El Excel y el Drive se limpian en 1 o 2 minutos.`); ir('tickets'); }, 'Eliminar de todas partes');
   if ($('#enviar')) $('#enviar').onclick = () => enviar(t, emp);
   pintarPartidas(t, puedeEditar);
   // fotos

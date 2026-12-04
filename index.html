@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f2a44">
+<meta name="theme-color" content="#003f87">
 <title>Control de Tickets</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --navy:#0f2a44; --navy-2:#173a5c; --accent:#e8792b; --accent-soft:#fdf0e6;
+  --navy:#003f87; --navy-2:#0a4f9e; --accent:#f57c00; --accent-soft:#fff1e3;
   --bg:#f4f6f9; --card:#fff; --line:#e3e8ef; --text:#1b2433; --muted:#6b7686;
   --alta:#d64545; --alta-bg:#fdeaea; --media:#e08a1e; --media-bg:#fdf3e3; --baja:#6b7686; --baja-bg:#eef1f5;
   --pend:#2f6fd6; --pend-bg:#e8f0fc; --curso:#8a5cd6; --curso-bg:#f1ebfb; --fin:#2e9e6a; --fin-bg:#e5f5ed;
@@ -22,7 +22,10 @@ a{color:var(--navy-2)}
 .hidden{display:none!important}
 
 /* Login */
-.login{min-height:100vh;display:grid;place-items:center;padding:24px;background:linear-gradient(160deg,var(--navy) 0%,var(--navy-2) 60%,#1f4d78 100%)}
+.login{min-height:100vh;display:grid;place-items:center;padding:24px;background:linear-gradient(160deg,#002a5c 0%,var(--navy) 55%,#0a5bb5 100%)}
+.logos{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+.logos img{display:block;height:44px;width:auto}
+.logos img.gva{height:46px}
 .login-card{width:100%;max-width:380px;background:#fff;border-radius:18px;padding:32px 28px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}
 .logo{width:42px;height:42px;border-radius:11px;background:var(--accent);display:grid;place-items:center;color:#fff;font-weight:700}
@@ -34,7 +37,7 @@ textarea{min-height:110px;resize:vertical}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:10px;border:1px solid transparent;background:var(--navy);color:#fff;font-weight:600;cursor:pointer;transition:transform .05s,background .15s}
 .btn:hover{background:var(--navy-2)}.btn:active{transform:translateY(1px)}
 .btn.block{width:100%;margin-top:20px;padding:12px}
-.btn.accent{background:var(--accent)}.btn.accent:hover{background:#d4691f}
+.btn.accent{background:var(--accent)}.btn.accent:hover{background:#dd6f00}
 .btn.ghost{background:#fff;color:var(--navy);border-color:var(--line)}.btn.ghost:hover{background:#f7f9fb}
 .btn.danger{background:#fff;color:var(--alta);border-color:#f2c9c9}
 .btn.sm{padding:7px 11px;font-size:13.5px}
@@ -45,7 +48,9 @@ textarea{min-height:110px;resize:vertical}
 
 /* Layout */
 .app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
-.side{background:var(--navy);color:#cfd9e5;padding:20px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
+.side{background:linear-gradient(180deg,#002f66,var(--navy));color:#cfd9e5;padding:20px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
+.side .logocard{background:#fff;border-radius:12px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
+.side .logocard img{height:30px;width:auto;display:block}.side .logocard img.gva{height:34px}
 .side .brand h1{color:#fff;font-size:16px}.side .brand p{color:#9fb1c5}
 .nav{display:flex;flex-direction:column;gap:2px;margin-top:8px}
 .nav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:none;border:0;color:#cfd9e5;padding:10px 12px;border-radius:9px;cursor:pointer;font-weight:500}
@@ -139,7 +144,8 @@ td .actions{justify-content:flex-end}
 @media (max-width:860px){
   .app{grid-template-columns:1fr}
   .side{display:none}
-  .mobilebar{display:flex;position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:12px 16px;align-items:center;gap:10px}
+  .mobilebar{display:flex;position:sticky;top:0;z-index:20;background:#fff;color:var(--navy);padding:10px 14px;align-items:center;gap:12px;border-bottom:3px solid var(--accent)}
+  .mobilebar img{height:26px;width:auto}
   .mobilebar b{font-size:16px}
   .tabbar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);z-index:20;padding-bottom:env(safe-area-inset-bottom)}
   .tabbar button{background:none;border:0;padding:9px 4px 8px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
@@ -152,13 +158,25 @@ td .actions{justify-content:flex-end}
   th:nth-child(n+3),td:nth-child(n+3):not(:last-child){display:none}
 }
 @media (min-width:861px){.tabbar{display:none}}
+.sync{font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--fin)}
+.sync.old::before{background:var(--media)}
+.tabs{display:inline-flex;background:#e9edf3;border-radius:10px;padding:3px;gap:2px}
+.tabs button{border:0;background:none;padding:7px 14px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--muted);font-size:13.5px}
+.tabs button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.cat{font-size:11.5px;color:var(--muted)}
+.partidas td input{width:90px;padding:6px 8px}
+.tot{display:flex;gap:28px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.tot div{text-align:right}.tot small{display:block;color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase}.tot b{font-size:20px}
+.note{background:var(--pend-bg);color:var(--pend);padding:10px 14px;border-radius:10px;font-size:13.5px;margin-bottom:14px}
 </style>
 </head>
 <body>
 
 <div id="login" class="login hidden">
   <div class="login-card">
-    <div class="brand"><div class="logo">CT</div><div><h1>Control de Tickets</h1><p>Asignación y seguimiento de trabajos</p></div></div>
+    <div class="logos"><img src="elecnor.png" alt="Elecnor"><img class="gva" src="gva.png" alt="Generalitat Valenciana"></div>
+    <div class="brand"><div><h1>Control de Tickets</h1><p>Asignación y seguimiento de trabajos · Sedes GVA</p></div></div>
     <form id="fLogin">
       <label>Correo</label><input id="lEmail" type="email" autocomplete="email" required>
       <label>Contraseña</label><input id="lPass" type="password" autocomplete="current-password" required minlength="6">
@@ -174,12 +192,13 @@ td .actions{justify-content:flex-end}
 
 <div id="app" class="app hidden">
   <aside class="side">
+    <div class="logocard"><img src="elecnor.png" alt="Elecnor"><img class="gva" src="gva.png" alt="Generalitat Valenciana"></div>
     <div class="brand"><div class="logo">CT</div><div><h1>Control de Tickets</h1><p id="sideRol"></p></div></div>
     <nav class="nav" id="nav"></nav>
     <div class="me"><b id="meMail"></b><button class="linkbtn" style="color:#9fb1c5" id="salir">Cerrar sesión</button></div>
   </aside>
   <div>
-    <div class="mobilebar"><div class="logo" style="width:32px;height:32px;font-size:13px">CT</div><b>Control de Tickets</b><button class="linkbtn" style="margin-left:auto;color:#cfd9e5" id="salir2">Salir</button></div>
+    <div class="mobilebar"><img src="elecnor.png" alt="Elecnor"><img src="gva.png" alt="Generalitat Valenciana" style="height:30px"><button class="linkbtn" style="margin-left:auto" id="salir2">Salir</button></div>
     <main class="main" id="main"></main>
   </div>
   <nav class="tabbar" id="tabbar"></nav>
@@ -275,7 +294,7 @@ async function cargar(t, order){ const { data, error } = await sb.from(t).select
 /* ---------- Tickets ---------- */
 async function vTickets(){
   const main=$('#main');
-  main.innerHTML = `<div class="top"><div><h2>Tickets</h2><div class="sub" id="tkSub">Cargando…</div></div>${esAdmin()?`<button class="btn accent" id="nuevo">${ico.mas} Nuevo ticket</button>`:''}</div>
+  main.innerHTML = `<div class="top"><div><h2>Tickets</h2><div class="sub" id="tkSub">Cargando…</div><div id="syncInfo" style="margin-top:4px"></div></div>${esAdmin()?`<button class="btn accent" id="nuevo">${ico.mas} Nuevo ticket</button>`:''}</div>
   <div class="filters"><div class="chips" id="chips"></div></div>
   <div class="filters"><input class="search" id="q" placeholder="Buscar por código, sede, descripción…" value="${esc(filtro.q)}">
     <select id="fu"><option value="">Todas las urgencias</option>${Object.keys(URG).map(u=>`<option ${filtro.urg===u?'selected':''}>${u}</option>`).join('')}</select>
@@ -283,6 +302,8 @@ async function vTickets(){
   <div class="grid" id="lista"></div>`;
   if (esAdmin()) $('#nuevo').onclick = () => editarTicket(null);
   const [tks, tecs] = await Promise.all([cargar('tickets','fecha_registro'), cargar('tecnicos','nombre')]);
+  sb.from('sincronizacion').select('ultima').eq('id',1).maybeSingle().then(({data})=>{ if(!data?.ultima) { $('#syncInfo').innerHTML='<span class="sync old">Pendiente de conectar con la hoja de Google</span>'; return; }
+    const min=Math.round((Date.now()-new Date(data.ultima))/60000); $('#syncInfo').innerHTML=`<span class="sync ${min>5?'old':''}">Sincronizado con la hoja ${min<1?'hace un momento':'hace '+min+' min'}</span>`; });
   $('#ft').innerHTML += tecs.map(t=>`<option ${filtro.tec===t.nombre?'selected':''}>${esc(t.nombre)}</option>`).join('');
   $('#q').oninput = e => { filtro.q=e.target.value; pintar(); };
   $('#fu').onchange = e => { filtro.urg=e.target.value; pintar(); };
@@ -339,12 +360,13 @@ async function vTicket(id){
     <div><small>Correo asignado</small>${esc(t.correo_asignado||'—')}</div>
     <div><small>Fecha de registro</small>${fmtFH(t.fecha_registro)}</div>
     <div><small>Contacto en sede</small>${esc(t.contacto_sede||'—')}</div>
-    <div><small>Coste preciario</small>${eur(t.coste)}</div>
+    <div><small>Importe preciario (MO+Mat)</small>${eur(t.coste)}</div>
     <div><small>Envío</small>${t.estado_envio==='Enviado'?`<span class="badge b-env">Enviado ${fmtFH(t.enviado_en)}</span>`:'<span class="badge b-noenv">Pendiente</span>'}</div>
     <div><small>Archivo de origen</small>${esc(t.archivo_origen||'—')}</div>
   </div></div>
   <div class="panel"><h3>Trabajos a realizar</h3><div class="pre">${esc(t.trabajos||'—')}</div></div>
   <div class="panel"><h3>Notas / proceso de los trabajos</h3><div class="pre">${esc(t.descripcion||'—')}</div></div>
+  <div class="panel"><h3>Partidas del preciario</h3><div id="partidas"><div class="sub">Cargando…</div></div></div>
   <div class="panel"><div class="row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="margin:0">Fotografías (${fotos.length})</h3>
     <label class="btn ghost sm" style="margin:0;text-transform:none;letter-spacing:0;color:var(--navy)">${ico.cam.replace('<svg','<svg width="16" height="16"')} Añadir fotos<input type="file" accept="image/*" multiple capture="environment" id="subir" hidden></label></div>
     <div class="photos" id="fotos">${fotos.length?'':'<div class="sub">Sin fotos todavía.</div>'}</div></div>
@@ -355,6 +377,7 @@ async function vTicket(id){
   if ($('#finalizar')) $('#finalizar').onclick = async () => { const {error}=await sb.from('tickets').update({estado:'Finalizado'}).eq('id',t.id); error?toast(error.message):(toast('Ticket finalizado'),ir('ticket',t.id)); };
   if ($('#borrar')) $('#borrar').onclick = () => modal(`<h3>¿Eliminar ${esc(t.codigo)}?</h3><p class="sub">Se borrarán el ticket y sus fotos. No se puede deshacer.</p>`, async ()=>{ const {error}=await sb.from('tickets').delete().eq('id',t.id); if(error) return toast(error.message); toast('Ticket eliminado'); ir('tickets'); }, 'Eliminar');
   if ($('#enviar')) $('#enviar').onclick = () => enviar(t, emp);
+  pintarPartidas(t, puedeEditar);
   // fotos
   const subidas = fotos.filter(f=>f.subida);
   if (subidas.length){ const { data:urls } = await sb.storage.from('fotos').createSignedUrls(subidas.map(f=>f.ruta), 3600); subidas.forEach((f,i)=>f.url=urls?.[i]?.signedUrl); }
@@ -401,7 +424,6 @@ async function editarTicket(t){
     <div><label>Estado</label><select id="eEst">${ESTADOS.map(e=>`<option ${t.estado===e?'selected':''}>${e}</option>`).join('')}</select></div>
     <div><label>Técnico</label><select id="eTec" ${dis}>${opt(tecs.map(x=>x.nombre), t.tecnico)}</select></div>
     <div><label>Empresa</label><select id="eEmp" ${dis}>${opt(emps.map(x=>x.nombre), t.empresa)}</select></div>
-    <div><label>Coste preciario (€)</label><input id="eCos" type="number" step="0.01" value="${t.coste??''}" ${dis}></div>
    </div>
    <label>Centro / sede</label><input id="eSede" list="dlSedes" value="${esc(t.sede||'')}" ${dis}><datalist id="dlSedes">${sedes.map(s=>`<option value="${esc((s.codigo?s.codigo+' - ':'')+s.nombre)}">`).join('')}</datalist>
    <label>Contacto en sede</label><input id="eCon" value="${esc(t.contacto_sede||'')}" ${dis}>
@@ -412,7 +434,7 @@ async function editarTicket(t){
    async () => {
      let d = { estado:$('#eEst').value, descripcion:$('#eDes').value||null, certificado:$('#eCer').checked };
      if (!soloTec) Object.assign(d, { codigo:$('#eCod').value.trim(), urgencia:$('#eUrg').value, tecnico:$('#eTec').value||null, empresa:$('#eEmp').value||null,
-       coste:$('#eCos').value===''?null:Number($('#eCos').value), sede:$('#eSede').value||null, contacto_sede:$('#eCon').value||null, trabajos:$('#eTra').value||null, carpeta_drive:$('#eDri').value||null,
+       sede:$('#eSede').value||null, contacto_sede:$('#eCon').value||null, trabajos:$('#eTra').value||null, carpeta_drive:$('#eDri').value||null,
        correo_asignado: tecs.find(x=>x.nombre===$('#eTec').value)?.correo || null });
      if (!soloTec && !d.codigo) { toast('El código es obligatorio'); return false; }
      const r = nuevo ? await sb.from('tickets').insert(d).select().single() : await sb.from('tickets').update(d).eq('id',t.id).select().single();
@@ -436,7 +458,7 @@ async function vPanel(){
     <div class="kpi"><small>Urgencia alta abiertos</small><div class="v c-alta">${n(t=>t.urgencia==='ALTA'&&t.estado!=='Finalizado')}</div></div>
     <div class="kpi"><small>Finalizados</small><div class="v c-fin">${n(t=>t.estado==='Finalizado')}</div></div>
     <div class="kpi"><small>Días medios abiertos</small><div class="v">${dias}</div></div>
-    <div class="kpi"><small>Coste preciario</small><div class="v" style="font-size:24px">${eur(tks.reduce((s,t)=>s+Number(t.coste||0),0))}</div></div>
+    <div class="kpi"><small>Importe preciario (MO+Mat)</small><div class="v" style="font-size:24px">${eur(tks.reduce((s,t)=>s+Number(t.coste||0),0))}</div></div>
   </div>
   <div class="kgrid">
     <div class="panel"><h3>Por urgencia</h3>${barras(agrupa('urgencia'))}</div>
@@ -450,31 +472,93 @@ async function vPanel(){
 
 /* ---------- Catálogos ---------- */
 const CAT = {
-  empresas:{titulo:'Empresas', sub:'Subcontratas y correo de destino de los tickets', orden:'nombre', campos:[['nombre','Empresa / subcontrata'],['correo','Correo de destino','email']]},
-  tecnicos:{titulo:'Técnicos', sub:'Quien tenga aquí su correo puede crear su cuenta en la app', orden:'nombre', campos:[['nombre','Nombre'],['correo','Correo','email']]},
+  empresas:{titulo:'Empresas', sub:'Subcontratas y correo de destino de los tickets', orden:'nombre', hoja:'Directorio Empresas', campos:[['nombre','Empresa / subcontrata'],['correo','Correo de destino','email']]},
+  tecnicos:{titulo:'Técnicos', sub:'Quien tenga aquí su correo puede crear su cuenta en la app', orden:'nombre', hoja:'TECNICOS', campos:[['nombre','Nombre'],['correo','Correo','email']]},
   sedes:{titulo:'Sedes', sub:'Centros donde se realizan los trabajos', orden:'nombre', campos:[['codigo','Código'],['nombre','Centro / sede']]},
-  preciario:{titulo:'Preciario', sub:'Preciario oficial de cableado y mano de obra', orden:'clave', campos:[['clave','Artículo'],['descripcion','Descripción'],['precio','Precio','number']]},
 };
 async function vCatalogo(tabla){
   const c = CAT[tabla]; const filas = await cargar(tabla, c.orden);
-  let q='';
-  $('#main').innerHTML = `<div class="top"><div><h2>${c.titulo}</h2><div class="sub">${c.sub} · ${filas.length} registros</div></div>${esAdmin()?`<button class="btn accent" id="nuevo">${ico.mas} Añadir</button>`:''}</div>
+  let q=''; const edita = esAdmin() && !c.hoja;
+  $('#main').innerHTML = `<div class="top"><div><h2>${c.titulo}</h2><div class="sub">${c.sub} · ${filas.length} registros</div></div>${edita?`<button class="btn accent" id="nuevo">${ico.mas} Añadir</button>`:''}</div>
+   ${c.hoja?`<div class="note">Esta lista viene de la pestaña «${c.hoja}» de la hoja de Google. Para cambiarla, edítala allí: la app se actualiza sola en un minuto.</div>`:''}
    <div class="filters"><input class="search" id="q" placeholder="Buscar…"></div><div id="tabla"></div>`;
   const pintar = () => {
     const f = filas.filter(r => !q || c.campos.some(([k])=>String(r[k]??'').toLowerCase().includes(q)));
-    $('#tabla').innerHTML = `<table><thead><tr>${c.campos.map(x=>`<th>${x[1]}</th>`).join('')}${esAdmin()?'<th></th>':''}</tr></thead><tbody>${
+    $('#tabla').innerHTML = `<table><thead><tr>${c.campos.map(x=>`<th>${x[1]}</th>`).join('')}${edita?'<th></th>':''}</tr></thead><tbody>${
       f.map(r=>`<tr>${c.campos.map(([k,,t])=>t==='number'?`<td class="num">${eur(r[k])}</td>`:t==='email'&&r[k]?`<td><a href="mailto:${esc(r[k])}">${esc(r[k])}</a></td>`:`<td>${esc(r[k]??'—')}</td>`).join('')}
-      ${esAdmin()?`<td><div class="actions"><button class="btn ghost sm" data-ed="${r.id}">Editar</button><button class="btn danger sm" data-del="${r.id}">Borrar</button></div></td>`:''}</tr>`).join('') || `<tr><td colspan="9" class="sub">Sin resultados</td></tr>`}</tbody></table>`;
+      ${edita?`<td><div class="actions"><button class="btn ghost sm" data-ed="${r.id}">Editar</button><button class="btn danger sm" data-del="${r.id}">Borrar</button></div></td>`:''}</tr>`).join('') || `<tr><td colspan="9" class="sub">Sin resultados</td></tr>`}</tbody></table>`;
     document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>form(filas.find(r=>r.id==b.dataset.ed)));
     document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const r=filas.find(r=>r.id==b.dataset.del); modal(`<h3>¿Borrar «${esc(r[c.campos[0][0]])}»?</h3><p class="sub">No se puede deshacer.</p>`, async()=>{const {error}=await sb.from(tabla).delete().eq('id',r.id); if(error) return toast(error.message); toast('Borrado'); vCatalogo(tabla);}, 'Borrar');});
   };
   $('#q').oninput = e => { q=e.target.value.toLowerCase(); pintar(); };
-  if (esAdmin()) $('#nuevo').onclick = () => form(null);
+  if (edita) $('#nuevo').onclick = () => form(null);
   function form(r){
     modal(`<h3>${r?'Editar':'Añadir'} · ${c.titulo}</h3>${c.campos.map(([k,l,t])=>`<label>${l}</label><input id="c_${k}" type="${t==='number'?'number':t||'text'}" step="0.01" value="${esc(r?.[k]??'')}">`).join('')}`,
       async () => { const d={}; c.campos.forEach(([k,,t])=>{const v=$('#c_'+k).value.trim(); d[k]= v===''?null:(t==='number'?Number(v):v)});
         const res = r ? await sb.from(tabla).update(d).eq('id',r.id) : await sb.from(tabla).insert(d);
         if (res.error){ toast(res.error.message); return false; } toast('Guardado'); vCatalogo(tabla); }, 'Guardar');
+  }
+  pintar();
+}
+
+
+/* ---------- Partidas por ticket ---------- */
+async function pintarPartidas(t, puede){
+  const [pre, {data:ps}] = await Promise.all([cache.preciario || cargar('preciario','item'), sb.from('ticket_partidas').select('*').eq('ticket_id',t.id).order('id')]);
+  const porId = Object.fromEntries(pre.map(p=>[p.id,p]));
+  const tMO = ps.reduce((s,p)=>s+p.cantidad*Number(porId[p.preciario_id]?.precio_mo||0),0);
+  const tMM = ps.reduce((s,p)=>s+p.cantidad*Number(porId[p.preciario_id]?.precio_mo_mat||0),0);
+  $('#partidas').innerHTML = `${ps.length?`<table class="partidas"><thead><tr><th>Partida</th><th>Ud.</th><th>Cantidad</th><th style="text-align:right">MO</th><th style="text-align:right">MO + Mat</th>${puede?'<th></th>':''}</tr></thead><tbody>
+    ${ps.map(p=>{const x=porId[p.preciario_id]||{};return `<tr><td>${esc(x.descripcion)}<div class="cat">${esc(x.categoria||'')}</div></td><td>${esc(x.ud||'')}</td>
+      <td>${puede?`<input type="number" min="0" step="0.01" value="${p.cantidad}" data-q="${p.id}">`:p.cantidad}</td>
+      <td class="num">${eur(p.cantidad*x.precio_mo)}</td><td class="num">${eur(p.cantidad*x.precio_mo_mat)}</td>
+      ${puede?`<td><button class="btn danger sm" data-dp="${p.id}">Quitar</button></td>`:''}</tr>`}).join('')}</tbody></table>`:'<div class="sub">Aún no hay partidas en este ticket.</div>'}
+    <div class="tot"><div><small>Total mano de obra</small><b>${eur(tMO)}</b></div><div><small>Total MO + material</small><b style="color:var(--navy)">${eur(tMM)}</b></div></div>
+    ${puede?`<div class="filters" style="margin:16px 0 0"><input class="search" id="pNueva" list="dlPre" placeholder="Añadir partida: escribe para buscar…"><input id="pCant" type="number" min="0" step="0.01" value="1" style="max-width:110px"><button class="btn" id="pAdd">${ico.mas} Añadir</button></div>
+      <datalist id="dlPre">${pre.map(p=>`<option value="${esc(p.descripcion)}">`).join('')}</datalist>`:''}`;
+  const recalcular = async () => {
+    const {data} = await sb.from('ticket_partidas').select('cantidad,preciario_id').eq('ticket_id',t.id);
+    const total = data.reduce((s,p)=>s+p.cantidad*Number(porId[p.preciario_id]?.precio_mo_mat||0),0);
+    await sb.from('tickets').update({coste: data.length?Math.round(total*100)/100:null}).eq('id',t.id);
+    pintarPartidas(t, puede);
+  };
+  if (!puede) return;
+  $('#pAdd').onclick = async () => {
+    const p = pre.find(x=>x.descripcion===$('#pNueva').value); if(!p) return toast('Elige una partida de la lista');
+    const {error} = await sb.from('ticket_partidas').insert({ticket_id:t.id, preciario_id:p.id, cantidad:Number($('#pCant').value)||1});
+    if (error) return toast(error.message); recalcular();
+  };
+  document.querySelectorAll('[data-q]').forEach(i=>i.onchange=async()=>{ await sb.from('ticket_partidas').update({cantidad:Number(i.value)||0}).eq('id',i.dataset.q); recalcular(); });
+  document.querySelectorAll('[data-dp]').forEach(b=>b.onclick=async()=>{ await sb.from('ticket_partidas').delete().eq('id',b.dataset.dp); recalcular(); });
+}
+
+/* ---------- Preciario ---------- */
+async function vPreciario(){
+  const filas = await cargar('preciario','item');
+  let q='', cat='', modo='ambos';
+  const cats = [...new Set(filas.map(f=>f.categoria).filter(Boolean))].sort();
+  $('#main').innerHTML = `<div class="top"><div><h2>Preciario</h2><div class="sub">Mano de obra (Castellón) y mano de obra + material (GVA 26/27) · ${filas.length} partidas</div></div>${esAdmin()?`<button class="btn accent" id="nuevo">${ico.mas} Añadir</button>`:''}</div>
+   <div class="filters"><div class="tabs" id="modo"><button data-m="ambos" class="on">Ambos</button><button data-m="mo">Mano de obra</button><button data-m="mm">MO + Material</button></div></div>
+   <div class="filters"><input class="search" id="q" placeholder="Buscar partida…"><select id="cat"><option value="">Todas las categorías</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div><div id="tabla"></div>`;
+  const pintar = () => {
+    const f = filas.filter(r => (!cat||r.categoria===cat) && (!q || r.descripcion.toLowerCase().includes(q)));
+    $('#tabla').innerHTML = `<table><thead><tr><th>Nº</th><th>Partida</th><th>Ud.</th>${modo!=='mm'?'<th style="text-align:right">Mano de obra</th>':''}${modo!=='mo'?'<th style="text-align:right">MO + Material</th>':''}${esAdmin()?'<th></th>':''}</tr></thead><tbody>${
+      f.map(r=>`<tr><td>${r.item??''}</td><td>${esc(r.descripcion)}<div class="cat">${esc(r.categoria||'')}</div></td><td>${esc(r.ud||'')}</td>
+        ${modo!=='mm'?`<td class="num">${eur(r.precio_mo)}</td>`:''}${modo!=='mo'?`<td class="num"><b>${eur(r.precio_mo_mat)}</b></td>`:''}
+        ${esAdmin()?`<td><div class="actions"><button class="btn ghost sm" data-ed="${r.id}">Editar</button></div></td>`:''}</tr>`).join('') || '<tr><td colspan="6" class="sub">Sin resultados</td></tr>'}</tbody></table>`;
+    document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>form(filas.find(r=>r.id==b.dataset.ed)));
+  };
+  document.querySelectorAll('#modo button').forEach(b=>b.onclick=()=>{modo=b.dataset.m;document.querySelectorAll('#modo button').forEach(x=>x.classList.toggle('on',x===b));pintar();});
+  $('#q').oninput = e => { q=e.target.value.toLowerCase(); pintar(); };
+  $('#cat').onchange = e => { cat=e.target.value; pintar(); };
+  if (esAdmin()) $('#nuevo').onclick = () => form(null);
+  function form(r){
+    const C=[['item','Nº','number'],['descripcion','Partida'],['ud','Unidad'],['categoria','Categoría'],['precio_mo','Precio mano de obra (€)','number'],['precio_mo_mat','Precio MO + material (€)','number']];
+    modal(`<h3>${r?'Editar':'Añadir'} partida</h3>${C.map(([k,l,t])=>`<label>${l}</label><input id="c_${k}" type="${t||'text'}" step="0.01" value="${esc(r?.[k]??'')}">`).join('')}`,
+      async () => { const d={}; C.forEach(([k,,t])=>{const v=$('#c_'+k).value.trim(); d[k]=v===''?null:(t?Number(v):v)});
+        if(!d.descripcion){toast('La partida necesita nombre');return false}
+        const res = r ? await sb.from('preciario').update(d).eq('id',r.id) : await sb.from('preciario').insert(d);
+        if (res.error){ toast(res.error.message); return false; } cache.preciario=null; toast('Guardado'); vPreciario(); }, 'Guardar');
   }
   pintar();
 }
@@ -513,7 +597,7 @@ function modal(html, onOk, okTxt){
 function cerrarModal(){ document.querySelector('.modal')?.remove(); }
 
 const VISTAS = { tickets:vTickets, ticket:vTicket, panel:vPanel, importar:vImportar,
-  empresas:()=>vCatalogo('empresas'), tecnicos:()=>vCatalogo('tecnicos'), sedes:()=>vCatalogo('sedes'), preciario:()=>vCatalogo('preciario') };
+  empresas:()=>vCatalogo('empresas'), tecnicos:()=>vCatalogo('tecnicos'), sedes:()=>vCatalogo('sedes'), preciario:vPreciario };
 
 const { data:{ session } } = await sb.auth.getSession();
 if (!session) $('#login').classList.remove('hidden');

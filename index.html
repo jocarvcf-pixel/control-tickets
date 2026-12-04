@@ -668,7 +668,7 @@ for(const key of p.nuevos){const is=issues.find(i=>i.key===key);log('<br><b>'+ke
 const w=await fetch('/si/jira.issueviews:issue-word/'+key+'/'+key+'.doc',{credentials:'include'});
 if(!w.ok){log('<span style="color:#c00">No se pudo exportar el Word ('+w.status+'). Se reintentará la próxima vez.</span>');continue}
 await api({accion:'archivo',codigo:key,destino:'WORDS',nombre:key+'.doc',mime:'application/msword',base64:await b64(await w.blob())});log('&nbsp;· Word → WORDS ✓');
-let n=0;for(const a of is.fields.attachment||[]){if(!/^image\\/|pdf/i.test(a.mimeType))continue;
+let n=0;for(const a of is.fields.attachment||[]){if(!/^image|pdf/i.test(a.mimeType))continue;
 const f=await fetch(a.content,{credentials:'include'});if(!f.ok){log('&nbsp;· '+a.filename+': no se pudo descargar');continue}
 await api({accion:'archivo',codigo:key,destino:'ARCHIVOS',nombre:a.filename,mime:a.mimeType,base64:await b64(await f.blob())});n++}
 log('&nbsp;· '+n+' imágenes y planos → ARCHIVOS ✓');await api({accion:'terminado',codigo:key,archivos:n+1})}
@@ -678,7 +678,7 @@ t.onclick=async()=>{const key=(prompt('Código del ticket para la prueba (por ej
 try{log('<br><b>PRUEBA · '+key+'</b>');const r2=await fetch('/rest/api/2/issue/'+key+'?fields=summary,attachment',{headers:{Accept:'application/json'}});const is=await r2.json();if(!r2.ok)throw new Error('No encuentro '+key+' en Jira');
 const w=await fetch('/si/jira.issueviews:issue-word/'+key+'/'+key+'.doc',{credentials:'include'});
 if(w.ok){const wb=await w.blob();await api({accion:'archivo',prueba:true,codigo:key,destino:'WORDS',nombre:key+'.doc',mime:'application/msword',base64:await b64(wb)});log('&nbsp;· Word ✓ ('+Math.round(wb.size/1024)+' KB)')}else log('<span style="color:#c00">&nbsp;· Word: error '+w.status+'</span>');
-let n=0;for(const a of is.fields.attachment||[]){if(!/^image\/|pdf/i.test(a.mimeType))continue;const f=await fetch(a.content,{credentials:'include'});if(!f.ok)continue;
+let n=0;for(const a of is.fields.attachment||[]){if(!/^image|pdf/i.test(a.mimeType))continue;const f=await fetch(a.content,{credentials:'include'});if(!f.ok)continue;
 await api({accion:'archivo',prueba:true,codigo:key,destino:'ARCHIVOS',nombre:a.filename,mime:a.mimeType,base64:await b64(await f.blob())});n++;log('&nbsp;· '+a.filename+' ✓')}
 log('<b>Prueba hecha:</b> Word + '+n+' adjuntos. En 1 o 2 minutos estarán en la carpeta <b>PRUEBA_JIRA</b> del Drive. Bórrala cuando acabes.')}catch(e){log('<span style="color:#c00">Error: '+e.message+'</span>')}};
 }catch(e){log('<span style="color:#c00">Error: '+e.message+'</span>')}

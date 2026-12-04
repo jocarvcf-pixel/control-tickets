@@ -233,6 +233,10 @@ const ico = {
 
 let perfil = null, vista = 'tickets', cache = {}, filtro = {estado:'Abiertos', q:'', urg:'', tec:'', fin:'', finDia:''};
 const esAdmin = () => perfil?.rol === 'admin';
+// avisa al script de Google para que pase los cambios al Excel al momento (sin esperar al minuto)
+const URL_AVISO_HOJA = 'https://script.google.com/macros/s/AKfycbwhLKYFZ2OSp_qh_aqE7ZPSKCCYS5OnpsQoXsBq47crDXztvAwp-A1irHKJIBiNTbR2UA/exec';
+let _avisoHoja = null;
+function avisarHoja(){ clearTimeout(_avisoHoja); _avisoHoja = setTimeout(() => fetch(URL_AVISO_HOJA, { method:'POST', mode:'no-cors' }).catch(()=>{}), 1500); }
 /* periodo de cierre (fecha en que se finalizó el ticket) */
 const PERIODOS = [['','Cualquier fecha de cierre'],['hoy','Finalizados hoy'],['ayer','Finalizados ayer'],['semana','Finalizados esta semana'],['semana_pasada','Finalizados la semana pasada'],['mes','Finalizados este mes'],['dia','Finalizados un día concreto…'],['sem','Finalizados la semana de…']];
 function rangoCierre(tipo, dia){
@@ -407,7 +411,7 @@ async function vTicket(id){
     ${puedeEditar?`<label class="btn ghost sm" style="margin-top:10px;text-transform:none;letter-spacing:0;color:var(--navy);display:inline-flex">Subir plano<input type="file" accept="image/*,application/pdf" id="subirPlano" hidden></label>`:''}</div>`;
   $('#volver').onclick = () => ir('tickets');
   if ($('#editar')) $('#editar').onclick = () => editarTicket(t);
-  if ($('#finalizar')) $('#finalizar').onclick = async () => { const {error}=await sb.from('tickets').update({estado:'Finalizado'}).eq('id',t.id); error?toast(error.message):(toast('Ticket finalizado'),ir('ticket',t.id)); };
+  if ($('#finalizar')) $('#finalizar').onclick = async () => { const {error}=await sb.from('tickets').update({estado:'Finalizado'}).eq('id',t.id); if(!error) avisarHoja(); error?toast(error.message):(toast('Ticket finalizado'),ir('ticket',t.id)); };
   if ($('#borrar')) $('#borrar').onclick = () => modal(`<h3>¿Eliminar ${esc(t.codigo)} por completo?</h3>
     <p class="sub">Se borrará en todas partes:</p>
     <ul class="sub" style="margin:6px 0 10px 18px;padding:0;line-height:1.6">
@@ -415,11 +419,11 @@ async function vTicket(id){
       <li>En el Excel: sus filas de «Control de Tickets», «ASIGNACION TICKETS», «Envío de Tickets», «FOTOS_TICKETS» y el log.</li>
       <li>En el Drive: el Word, el PDF y las carpetas ARCHIVOS/${esc(t.codigo)} y Fotos_Tickets/${esc(t.codigo)}. Van a la papelera del Drive, que se vacía sola a los 30 días.</li>
     </ul>
-    <p class="sub">El Excel y el Drive se limpian en 1 o 2 minutos. No se puede deshacer desde la web.</p>
+    <p class="sub">El Excel y el Drive se limpian en unos segundos. No se puede deshacer desde la web.</p>
     <label style="display:flex;gap:8px;align-items:center;margin-top:8px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--text)"><input type="checkbox" id="confBorrar" style="width:auto"> Sí, quiero borrar ${esc(t.codigo)} de todas partes</label>`,
     async ()=>{ if(!$('#confBorrar').checked) { toast('Marca la casilla para confirmar'); return false; }
       const {error}=await sb.rpc('borrar_ticket',{p_id:t.id}); if(error) return toast(error.message);
-      toast(`${t.codigo} borrado. El Excel y el Drive se limpian en 1 o 2 minutos.`); ir('tickets'); }, 'Eliminar de todas partes');
+      avisarHoja(); toast(`${t.codigo} borrado. El Excel y el Drive se limpian en unos segundos.`); ir('tickets'); }, 'Eliminar de todas partes');
   if ($('#enviar')) $('#enviar').onclick = () => enviar(t, emp);
   pintarPartidas(t, puedeEditar);
   // fotos
@@ -450,7 +454,7 @@ function enviar(t, emp){
     async () => {
       const href = 'mailto:' + encodeURIComponent($('#mPara').value) + '?subject=' + encodeURIComponent($('#mAs').value) + '&body=' + encodeURIComponent($('#mCu').value);
       location.href = href;
-      await sb.from('tickets').update({estado_envio:'Enviado', enviado_en:new Date().toISOString()}).eq('id',t.id);
+      await sb.from('tickets').update({estado_envio:'Enviado', enviado_en:new Date().toISOString()}).eq('id',t.id); avisarHoja();
       setTimeout(()=>ir('ticket',t.id), 500);
     }, 'Abrir correo');
 }
@@ -481,7 +485,7 @@ async function editarTicket(t){
        sede:$('#eSede').value||null, contacto_sede:$('#eCon').value||null, trabajos:$('#eTra').value||null, carpeta_drive:$('#eDri').value||null,
        correo_asignado: tecs.find(x=>x.nombre===$('#eTec').value)?.correo || null });
      if (!soloTec && !d.codigo) { toast('El código es obligatorio'); return false; }
-     const r = nuevo ? await sb.from('tickets').insert(d).select().single() : await sb.from('tickets').update(d).eq('id',t.id).select().single();
+     const r = nuevo ? await sb.from('tickets').insert(d).select().single() : await sb.from('tickets').update(d).eq('id',t.id).select().single(); if (!r.error) avisarHoja();
      if (r.error) { toast(r.error.message.includes('duplicate')?'Ya existe un ticket con ese código':r.error.message); return false; }
      toast('Guardado'); ir('ticket', r.data.id);
    }, 'Guardar');

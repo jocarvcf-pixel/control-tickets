@@ -223,6 +223,7 @@ const ico = {
   sedes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.3 7-12a7 7 0 0 0-14 0c0 5.7 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
   preciario:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12 12 20l-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
   rentabilidad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>',
+  jira:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>',
   importar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>',
   user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
   cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -275,16 +276,16 @@ sb.auth.onAuthStateChange(async (ev, session) => {
 
 /* ---------- Navigation ---------- */
 const SECCIONES = [
-  ['tickets','Tickets'],['panel','Panel KPI'],['rentabilidad','Rentabilidad','admin'],null,['empresas','Empresas'],['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario'],
+  ['tickets','Tickets'],['panel','Panel KPI'],['rentabilidad','Rentabilidad','admin'],['jira','Importar de Jira','admin'],null,['empresas','Empresas'],['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario'],
 ];
 function pintarNav(){
   const items = SECCIONES.filter(i=>!i||i[2]!=='admin'||esAdmin());
   $('#nav').innerHTML = items.map(i => i ? `<button data-v="${i[0]}" class="${vista===i[0]?'on':''}">${ico[i[0]]}${i[1]}</button>` : '<div class="sep"></div>').join('');
-  $('#tabbar').innerHTML = [['tickets','Tickets'],['panel','Panel'],['empresas','Empresas'],['mas','Más']].map(i => `<button data-v="${i[0]}" class="${vista===i[0]||(i[0]==='mas'&&['tecnicos','sedes','preciario','rentabilidad'].includes(vista))?'on':''}">${i[0]==='mas'?ico.preciario:ico[i[0]]}${i[1]}</button>`).join('');
+  $('#tabbar').innerHTML = [['tickets','Tickets'],['panel','Panel'],['empresas','Empresas'],['mas','Más']].map(i => `<button data-v="${i[0]}" class="${vista===i[0]||(i[0]==='mas'&&['tecnicos','sedes','preciario','rentabilidad','jira'].includes(vista))?'on':''}">${i[0]==='mas'?ico.preciario:ico[i[0]]}${i[1]}</button>`).join('');
   document.querySelectorAll('#nav button,#tabbar button').forEach(b => b.onclick = () => b.dataset.v==='mas' ? menuMas() : ir(b.dataset.v));
 }
 function menuMas(){
-  const ops=[['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario']]; if(esAdmin()) ops.unshift(['rentabilidad','Rentabilidad']);
+  const ops=[['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario']]; if(esAdmin()) ops.unshift(['rentabilidad','Rentabilidad'],['jira','Importar de Jira']);
   modal(`<h3>Más secciones</h3><div class="bars" style="margin-top:12px">${ops.map(o=>`<button class="btn ghost" data-v="${o[0]}" style="justify-content:flex-start">${ico[o[0]]} ${o[1]}</button>`).join('')}</div>`, null);
   document.querySelectorAll('.modal [data-v]').forEach(b=>b.onclick=()=>{cerrarModal();ir(b.dataset.v)});
 }
@@ -637,6 +638,65 @@ async function vRentabilidad(){
   pintar();
 }
 
+/* ---------- Importar de Jira (admin) ---------- */
+const CODIGO_BOTON_JIRA = `(async()=>{
+const K='__CLAVE__',F='https://grgigjvtbaowaaymfvfi.supabase.co/functions/v1/jira-import';
+if(location.hostname!=='jira.gva.es'){alert('Abre primero jira.gva.es (con la VPN conectada) y pulsa el botón allí.');return}
+const box=document.createElement('div');box.style.cssText='position:fixed;top:16px;right:16px;z-index:99999;background:#fff;border:2px solid #003f87;border-radius:12px;padding:16px 18px;width:380px;font:14px/1.5 sans-serif;color:#1b2433;box-shadow:0 10px 30px rgba(0,0,0,.25);max-height:75vh;overflow:auto';
+box.innerHTML='<b style="color:#003f87;font-size:15px">Control de Tickets · Importar de Jira</b>';document.body.appendChild(box);
+const log=t=>{const d=document.createElement('div');d.innerHTML=t;box.appendChild(d);box.scrollTop=1e6};
+const api=async b=>{const r=await fetch(F,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({clave:K},b))});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('error '+r.status));return j};
+const b64=async bl=>{const u=new Uint8Array(await bl.arrayBuffer());let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+try{
+const q=new URLSearchParams({jql:'__JQL__',fields:'summary,attachment',maxResults:'200'});
+const r=await fetch('/rest/api/2/search?'+q,{headers:{Accept:'application/json'}});const d=await r.json();
+if(!r.ok)throw new Error((d.errorMessages||[]).join(' ')||('Jira '+r.status));
+const issues=d.issues||[];log(issues.length+' tickets abiertos en Jira');
+const p=await api({accion:'pendientes',codigos:issues.map(i=>i.key)});
+log(p.ya_en_hoja+' ya están en la hoja: no se tocan'+(p.ya_importados?' · '+p.ya_importados+' ya traídos antes':''));
+if(!p.nuevos.length){log('<b>No hay tickets nuevos.</b>')}
+for(const key of p.nuevos){const is=issues.find(i=>i.key===key);log('<br><b>'+key+'</b> · '+(is.fields.summary||''));
+const w=await fetch('/si/jira.issueviews:issue-word/'+key+'/'+key+'.doc',{credentials:'include'});
+if(!w.ok){log('<span style="color:#c00">No se pudo exportar el Word ('+w.status+'). Se reintentará la próxima vez.</span>');continue}
+await api({accion:'archivo',codigo:key,destino:'WORDS',nombre:key+'.doc',mime:'application/msword',base64:await b64(await w.blob())});log('&nbsp;· Word → WORDS ✓');
+let n=0;for(const a of is.fields.attachment||[]){if(!/^image\\/|pdf/i.test(a.mimeType))continue;
+const f=await fetch(a.content,{credentials:'include'});if(!f.ok){log('&nbsp;· '+a.filename+': no se pudo descargar');continue}
+await api({accion:'archivo',codigo:key,destino:'ARCHIVOS',nombre:a.filename,mime:a.mimeType,base64:await b64(await f.blob())});n++}
+log('&nbsp;· '+n+' imágenes y planos → ARCHIVOS ✓');await api({accion:'terminado',codigo:key,archivos:n+1})}
+if(p.nuevos.length)log('<br><b>Hecho.</b> En 1 o 2 minutos estarán en WORDS y ARCHIVOS. Después pulsa «Ejecutar Proceso Completo» en la hoja.');
+}catch(e){log('<span style="color:#c00">Error: '+e.message+'</span>')}
+const x=document.createElement('button');x.textContent='Cerrar';x.style.cssText='margin-top:12px;padding:6px 14px;border:0;border-radius:8px;background:#003f87;color:#fff;cursor:pointer';x.onclick=()=>box.remove();box.appendChild(x);
+})();`;
+const JQL_JIRA = 'filter in ("CESDA_Cableado_Cas_sin_asignar","CESDA_Cableado_Cas_en_curso")';
+
+async function vJira(){
+  const [{data:imp},{data:pend}] = await Promise.all([sb.from('jira_importados').select('*').order('creado_en',{ascending:false}).limit(30), sb.from('jira_archivos').select('id').eq('hecho',false)]);
+  $('#main').innerHTML = `<div class="top"><div><h2>Importar de Jira</h2><div class="sub">Trae el Word y las imágenes de los tickets nuevos de jira.gva.es a tu Drive</div></div></div>
+  <div class="panel"><h3>Cómo funciona</h3>
+   <ol style="line-height:1.8;padding-left:20px;margin:0">
+    <li>Pulsa <b>Crear mi botón</b> y arrastra el botón naranja a tu <b>barra de marcadores</b> de Chrome. Solo hay que hacerlo una vez.</li>
+    <li>Conecta la VPN, entra en <b>jira.gva.es</b> y pulsa el marcador «Importar Jira».</li>
+    <li>Mira los tickets abiertos (sin asignar y en curso) y <b>solo coge los que no están ya en la hoja</b>. El Word va a <b>WORDS</b> y las imágenes y planos a <b>ARCHIVOS</b>.</li>
+    <li>En 1 o 2 minutos están en el Drive. Luego, en la hoja, «🚀 PROCESAR TICKETS → Ejecutar Proceso Completo» como siempre.</li>
+   </ol>
+   <div class="filters" style="margin:18px 0 0"><button class="btn" id="crear">Crear mi botón</button><span id="boton"></span></div>
+   <p class="sub" id="aviso" style="margin-bottom:0">El botón lleva una clave personal: no lo compartas. Si creas uno nuevo, el anterior deja de funcionar.</p></div>
+  <div class="panel"><h3>Últimos tickets traídos de Jira</h3>${pend.length?`<div class="note">${pend.length} archivo(s) esperando a pasar al Drive (se mueven cada minuto).</div>`:''}
+   ${imp.length?`<table><thead><tr><th>Ticket</th><th>Archivos</th><th>Fecha</th><th>Estado</th><th></th></tr></thead><tbody>${imp.map(i=>`<tr><td><b>${esc(i.codigo)}</b></td><td>${i.archivos}</td><td>${fmtFH(i.creado_en)}</td><td>${(cache.tickets||[]).some(t=>t.codigo===i.codigo)?'<span class="badge b-Finalizado">Ya en la hoja</span>':'<span class="badge b-Pendiente">Esperando proceso</span>'}</td><td><button class="btn ghost sm" data-re="${esc(i.codigo)}">Volver a traer</button></td></tr>`).join('')}</tbody></table>`:'<div class="sub">Todavía no se ha importado nada.</div>'}</div>`;
+  if (!cache.tickets) cargar('tickets','fecha_registro');
+  document.querySelectorAll('[data-re]').forEach(b=>b.onclick=async()=>{ await sb.from('jira_importados').delete().eq('codigo',b.dataset.re); toast('La próxima vez que pulses el botón en Jira se volverá a traer'); vJira(); });
+  $('#crear').onclick = async () => {
+    const clave = [...crypto.getRandomValues(new Uint8Array(24))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(clave)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    const {error} = await sb.from('ajustes').update({jira_clave_hash:h}).eq('id',1); if (error) return toast(error.message);
+    const code = CODIGO_BOTON_JIRA.replace('__CLAVE__', clave).replace('__JQL__', JQL_JIRA.replace(/'/g,"\\'"));
+    const a = document.createElement('a'); a.href = 'javascript:' + encodeURIComponent(code); a.textContent = '📥 Importar Jira'; a.className='btn accent'; a.style.cursor='grab';
+    a.onclick = e => { e.preventDefault(); toast('Arrástralo a la barra de marcadores; no hace falta pulsarlo aquí'); };
+    $('#boton').innerHTML=''; $('#boton').appendChild(a);
+    $('#aviso').innerHTML = '<b>Arrastra el botón naranja a la barra de marcadores</b> (si no la ves: Ctrl+Mayús+B). El botón lleva una clave personal: no lo compartas.';
+  };
+}
+
 /* ---------- Importar fotos (admin) ---------- */
 async function vImportar(){
   const { data: pend } = await sb.from('fotos').select('id,ticket_id,ruta_original').eq('subida',false);
@@ -670,7 +730,7 @@ function modal(html, onOk, okTxt){
 }
 function cerrarModal(){ document.querySelector('.modal')?.remove(); }
 
-const VISTAS = { tickets:vTickets, ticket:vTicket, panel:vPanel, importar:vImportar, rentabilidad:vRentabilidad,
+const VISTAS = { tickets:vTickets, ticket:vTicket, panel:vPanel, importar:vImportar, rentabilidad:vRentabilidad, jira:vJira,
   empresas:()=>vCatalogo('empresas'), tecnicos:()=>vCatalogo('tecnicos'), sedes:()=>vCatalogo('sedes'), preciario:vPreciario };
 
 const { data:{ session } } = await sb.auth.getSession();

@@ -121,7 +121,7 @@ textarea{min-height:110px;resize:vertical}
 .bar .t{height:10px;background:#eef1f5;border-radius:99px;overflow:hidden}
 .bar .t i{display:block;height:100%;background:var(--navy-2);border-radius:99px}
 .bar b{text-align:right}
-.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
 
 /* Tables */
 table{width:100%;border-collapse:collapse;background:#fff;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
@@ -597,7 +597,7 @@ async function pintarGraficosPanel(tks, ps, precios){
     series: [{ nombre: 'Nuevos', datos: nuevos }, { nombre: 'Finalizados', datos: cerrados }] });
   // 2. antigüedad de abiertos
   const tramos = [['0–7 días',0,7],['8–15 días',8,15],['16–30 días',16,30],['31–60 días',31,60],['Más de 60 días',61,1e9]];
-  const ab = tks.filter(t => t.estado !== 'Finalizado').map(t => Math.floor((Date.now() - new Date(t.fecha_registro)) / 864e5));
+  const ab = tks.filter(t => t.estado !== 'Finalizado').map(t => Math.max(0, Math.floor((Date.now() - new Date(t.fecha_registro)) / 864e5)));
   dibujarGrafico(Chart, 'gAntig', { labels: tramos.map(t => t[0]), series: [{ nombre: 'Tickets abiertos', datos: tramos.map(([,a,b]) => ab.filter(d => d >= a && d <= b).length) }] });
   // 3 y 4. estado por subcontrata / técnico (apilado)
   const porEstado = (campo, vacio) => {

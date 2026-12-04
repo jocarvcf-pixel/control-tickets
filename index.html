@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2a44">
+<title>Control de Tickets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0f2a44; --navy-2:#173a5c; --accent:#e8792b; --accent-soft:#fdf0e6;
+  --bg:#f4f6f9; --card:#fff; --line:#e3e8ef; --text:#1b2433; --muted:#6b7686;
+  --alta:#d64545; --alta-bg:#fdeaea; --media:#e08a1e; --media-bg:#fdf3e3; --baja:#6b7686; --baja-bg:#eef1f5;
+  --pend:#2f6fd6; --pend-bg:#e8f0fc; --curso:#8a5cd6; --curso-bg:#f1ebfb; --fin:#2e9e6a; --fin-bg:#e5f5ed;
+  --r:12px; --shadow:0 1px 2px rgba(15,42,68,.06),0 4px 14px rgba(15,42,68,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--navy-2)}
+.hidden{display:none!important}
+
+/* Login */
+.login{min-height:100vh;display:grid;place-items:center;padding:24px;background:linear-gradient(160deg,var(--navy) 0%,var(--navy-2) 60%,#1f4d78 100%)}
+.login-card{width:100%;max-width:380px;background:#fff;border-radius:18px;padding:32px 28px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.logo{width:42px;height:42px;border-radius:11px;background:var(--accent);display:grid;place-items:center;color:#fff;font-weight:700}
+.brand h1{font-size:19px;margin:0}.brand p{margin:0;color:var(--muted);font-size:13px}
+label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.03em}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;outline:none;transition:border .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(23,58,92,.12)}
+textarea{min-height:110px;resize:vertical}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:10px;border:1px solid transparent;background:var(--navy);color:#fff;font-weight:600;cursor:pointer;transition:transform .05s,background .15s}
+.btn:hover{background:var(--navy-2)}.btn:active{transform:translateY(1px)}
+.btn.block{width:100%;margin-top:20px;padding:12px}
+.btn.accent{background:var(--accent)}.btn.accent:hover{background:#d4691f}
+.btn.ghost{background:#fff;color:var(--navy);border-color:var(--line)}.btn.ghost:hover{background:#f7f9fb}
+.btn.danger{background:#fff;color:var(--alta);border-color:#f2c9c9}
+.btn.sm{padding:7px 11px;font-size:13.5px}
+.btn:disabled{opacity:.55;cursor:default}
+.linkbtn{background:none;border:0;color:var(--navy-2);cursor:pointer;padding:0;font-size:13.5px;text-decoration:underline}
+.msg{margin-top:14px;font-size:13.5px;padding:10px 12px;border-radius:9px;background:var(--pend-bg);color:var(--pend)}
+.msg.err{background:var(--alta-bg);color:var(--alta)}
+
+/* Layout */
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+.side{background:var(--navy);color:#cfd9e5;padding:20px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
+.side .brand h1{color:#fff;font-size:16px}.side .brand p{color:#9fb1c5}
+.nav{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+.nav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:none;border:0;color:#cfd9e5;padding:10px 12px;border-radius:9px;cursor:pointer;font-weight:500}
+.nav button:hover{background:rgba(255,255,255,.07);color:#fff}
+.nav button.on{background:rgba(255,255,255,.12);color:#fff}
+.nav svg{width:18px;height:18px;flex:none;opacity:.9}
+.nav .sep{height:1px;background:rgba(255,255,255,.1);margin:10px 4px}
+.side .me{margin-top:auto;font-size:12.5px;color:#9fb1c5;padding:10px 12px;border-top:1px solid rgba(255,255,255,.1)}
+.side .me b{color:#fff;display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.main{padding:28px 32px 90px;max-width:1200px;width:100%}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.top h2{margin:0;font-size:23px;letter-spacing:-.01em}
+.top .sub{color:var(--muted);font-size:13.5px;margin-top:2px}
+.mobilebar{display:none}
+
+/* Filters */
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13.5px;font-weight:500;color:var(--muted)}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.chip .n{opacity:.7;margin-left:4px}
+.filters input,.filters select{width:auto;min-width:160px;padding:8px 11px}
+.filters .search{flex:1;min-width:200px}
+
+/* Ticket cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.tk{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 16px 14px;cursor:pointer;border-left:4px solid var(--baja);transition:transform .12s,box-shadow .12s;display:flex;flex-direction:column;gap:9px}
+.tk:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(15,42,68,.07),0 10px 24px rgba(15,42,68,.1)}
+.tk.u-ALTA{border-left-color:var(--alta)}.tk.u-MEDIA{border-left-color:var(--media)}
+.tk.e-Finalizado{opacity:.82}
+.tk .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tk .code{font-weight:700;font-size:15px;letter-spacing:.01em}
+.tk .sede{color:var(--text);font-size:14px;font-weight:500;line-height:1.3}
+.tk .desc{color:var(--muted);font-size:13.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tk .meta{display:flex;gap:12px;color:var(--muted);font-size:12.5px;flex-wrap:wrap}
+.tk .meta span{display:inline-flex;align-items:center;gap:5px}
+.tk .meta svg{width:14px;height:14px}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.b-ALTA{background:var(--alta-bg);color:var(--alta)}.b-MEDIA{background:var(--media-bg);color:var(--media)}.b-BAJA{background:var(--baja-bg);color:var(--baja)}
+.b-Pendiente{background:var(--pend-bg);color:var(--pend)}.b-En{background:var(--curso-bg);color:var(--curso)}.b-Finalizado{background:var(--fin-bg);color:var(--fin)}
+.b-env{background:var(--fin-bg);color:var(--fin)}.b-noenv{background:var(--baja-bg);color:var(--baja)}
+.empty{text-align:center;color:var(--muted);padding:60px 20px;background:#fff;border-radius:var(--r);box-shadow:var(--shadow)}
+
+/* Detail */
+.panel{background:#fff;border-radius:var(--r);box-shadow:var(--shadow);padding:20px 22px;margin-bottom:16px}
+.panel h3{margin:0 0 14px;font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+.dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px 22px}
+.dl div small{display:block;color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px}
+.pre{white-space:pre-wrap;font-size:14px;line-height:1.55}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.ph{aspect-ratio:1;border-radius:10px;overflow:hidden;background:#eef1f5;display:grid;place-items:center;color:var(--muted);font-size:12px;text-align:center;padding:6px;cursor:pointer}
+.ph img{width:100%;height:100%;object-fit:cover}
+.back{background:none;border:0;color:var(--muted);cursor:pointer;display:inline-flex;gap:6px;align-items:center;padding:0;margin-bottom:10px;font-weight:500}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.lightbox{position:fixed;inset:0;background:rgba(10,20,32,.9);display:grid;place-items:center;z-index:50;padding:20px;cursor:zoom-out}
+.lightbox img{max-width:100%;max-height:100%;border-radius:8px}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:16px}
+.kpi{background:#fff;border-radius:var(--r);box-shadow:var(--shadow);padding:18px 20px}
+.kpi small{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.kpi .v{font-size:30px;font-weight:700;margin-top:4px;letter-spacing:-.02em}
+.kpi .v.c-alta{color:var(--alta)}.kpi .v.c-fin{color:var(--fin)}.kpi .v.c-pend{color:var(--pend)}
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar{display:grid;grid-template-columns:150px 1fr 40px;align-items:center;gap:10px;font-size:13.5px}
+.bar .t{height:10px;background:#eef1f5;border-radius:99px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--navy-2);border-radius:99px}
+.bar b{text-align:right}
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+/* Tables */
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);font-size:14px}
+th{background:#f7f9fb;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+tr:last-child td{border-bottom:0}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+td .actions{justify-content:flex-end}
+
+/* Modal */
+.modal{position:fixed;inset:0;background:rgba(10,20,32,.45);display:grid;place-items:center;z-index:40;padding:16px}
+.modal .box{background:#fff;border-radius:16px;width:100%;max-width:640px;max-height:92vh;overflow:auto;padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal h3{margin:0 0 6px;font-size:18px}
+.modal .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 18px;border-radius:10px;box-shadow:var(--shadow);z-index:60;font-size:14px}
+.progress{height:8px;background:#eef1f5;border-radius:99px;overflow:hidden;margin-top:12px}.progress i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+.check{display:flex;align-items:center;gap:9px;margin-top:14px;text-transform:none;font-size:14px;color:var(--text);font-weight:500;letter-spacing:0}
+.check input{width:18px;height:18px}
+
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .side{display:none}
+  .mobilebar{display:flex;position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:12px 16px;align-items:center;gap:10px}
+  .mobilebar b{font-size:16px}
+  .tabbar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);z-index:20;padding-bottom:env(safe-area-inset-bottom)}
+  .tabbar button{background:none;border:0;padding:9px 4px 8px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+  .tabbar button.on{color:var(--navy)}
+  .tabbar svg{width:21px;height:21px}
+  .main{padding:18px 14px 100px}
+  .two,.kgrid{grid-template-columns:1fr}
+  .bar{grid-template-columns:110px 1fr 32px}
+  .filters input,.filters select{min-width:0;flex:1}
+  th:nth-child(n+3),td:nth-child(n+3):not(:last-child){display:none}
+}
+@media (min-width:861px){.tabbar{display:none}}
+</style>
+</head>
+<body>
+
+<div id="login" class="login hidden">
+  <div class="login-card">
+    <div class="brand"><div class="logo">CT</div><div><h1>Control de Tickets</h1><p>Asignación y seguimiento de trabajos</p></div></div>
+    <form id="fLogin">
+      <label>Correo</label><input id="lEmail" type="email" autocomplete="email" required>
+      <label>Contraseña</label><input id="lPass" type="password" autocomplete="current-password" required minlength="6">
+      <button class="btn block" id="lBtn">Entrar</button>
+    </form>
+    <div style="display:flex;justify-content:space-between;margin-top:14px">
+      <button class="linkbtn" id="lAlta">Crear mi cuenta</button>
+      <button class="linkbtn" id="lOlvido">He olvidado la contraseña</button>
+    </div>
+    <div id="lMsg" class="msg hidden"></div>
+  </div>
+</div>
+
+<div id="app" class="app hidden">
+  <aside class="side">
+    <div class="brand"><div class="logo">CT</div><div><h1>Control de Tickets</h1><p id="sideRol"></p></div></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="me"><b id="meMail"></b><button class="linkbtn" style="color:#9fb1c5" id="salir">Cerrar sesión</button></div>
+  </aside>
+  <div>
+    <div class="mobilebar"><div class="logo" style="width:32px;height:32px;font-size:13px">CT</div><b>Control de Tickets</b><button class="linkbtn" style="margin-left:auto;color:#cfd9e5" id="salir2">Salir</button></div>
+    <main class="main" id="main"></main>
+  </div>
+  <nav class="tabbar" id="tabbar"></nav>
+</div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const sb = createClient('https://grgigjvtbaowaaymfvfi.supabase.co', 'sb_publishable_HxiM1gcRHpu4arRQXV2mwA_ymjnokJc');
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtF = d => d ? new Date(d).toLocaleDateString('es-ES',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+const fmtFH = d => d ? new Date(d).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '—';
+const eur = n => n==null ? '—' : Number(n).toLocaleString('es-ES',{style:'currency',currency:'EUR'});
+const ESTADOS = ['Pendiente','En curso','Finalizado'];
+const URG = {ALTA:'Alta · sin alternativa',MEDIA:'Media · degradado con alternativa',BAJA:'Baja · consulta / petición'};
+const ico = {
+  tickets:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z"/><path d="M14 5v14" stroke-dasharray="2 2"/></svg>',
+  panel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  empresas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 21V7l7-4v18M10 21h11V11l-11-4M7 9v.01M7 13v.01M7 17v.01M14 13h3M14 17h3"/></svg>',
+  tecnicos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 8M22 21c0-3-1.5-5-4-5.6"/></svg>',
+  sedes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.3 7-12a7 7 0 0 0-14 0c0 5.7 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+  preciario:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12 12 20l-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
+  importar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>',
+  user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
+  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  mas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" width="18" height="18"><path d="M12 5v14M5 12h14"/></svg>',
+};
+
+let perfil = null, vista = 'tickets', cache = {}, filtro = {estado:'Abiertos', q:'', urg:'', tec:''};
+const esAdmin = () => perfil?.rol === 'admin';
+
+function toast(t){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),2600); }
+function lmsg(t, err){ const m=$('#lMsg'); m.textContent=t; m.className='msg'+(err?' err':''); }
+
+/* ---------- Auth ---------- */
+$('#fLogin').onsubmit = async e => {
+  e.preventDefault(); $('#lBtn').disabled = true;
+  const { error } = await sb.auth.signInWithPassword({ email: $('#lEmail').value.trim(), password: $('#lPass').value });
+  $('#lBtn').disabled = false;
+  if (error) lmsg(error.message.includes('Email not confirmed') ? 'Aún no has confirmado tu correo. Revisa tu bandeja de entrada.' : 'Correo o contraseña incorrectos.', true);
+};
+$('#lAlta').onclick = async () => {
+  const email=$('#lEmail').value.trim(), password=$('#lPass').value;
+  if(!email || password.length<6) return lmsg('Escribe tu correo de empresa y una contraseña de al menos 6 caracteres, y pulsa de nuevo «Crear mi cuenta».', true);
+  const { data, error } = await sb.auth.signUp({ email, password, options:{ emailRedirectTo: location.origin + location.pathname } });
+  if (error) return lmsg(error.message, true);
+  if (data.session) return;
+  lmsg('Te hemos enviado un correo para confirmar la cuenta. Ábrelo y después entra aquí.');
+};
+$('#lOlvido').onclick = async () => {
+  const email=$('#lEmail').value.trim(); if(!email) return lmsg('Escribe tu correo primero.', true);
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  lmsg(error ? error.message : 'Te hemos enviado un enlace para cambiar la contraseña.', !!error);
+};
+$('#salir').onclick = $('#salir2').onclick = () => sb.auth.signOut();
+
+sb.auth.onAuthStateChange(async (ev, session) => {
+  if (ev === 'PASSWORD_RECOVERY') {
+    const p = prompt('Escribe tu nueva contraseña (mínimo 6 caracteres):');
+    if (p) { const { error } = await sb.auth.updateUser({ password: p }); alert(error ? error.message : 'Contraseña actualizada.'); }
+  }
+  if (!session) { perfil=null; $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); return; }
+  const { data } = await sb.from('perfiles').select('*').eq('user_id', session.user.id).maybeSingle();
+  if (!data) { await sb.auth.signOut(); lmsg('Tu correo no está autorizado. Pide al administrador que te dé de alta como técnico.', true); return; }
+  perfil = data;
+  $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+  $('#meMail').textContent = data.correo; $('#sideRol').textContent = esAdmin() ? 'Administrador' : 'Técnico · ' + (data.tecnico||'');
+  if (!esAdmin()) filtro.tec = data.tecnico || '';
+  pintarNav(); ir(vista);
+});
+
+/* ---------- Navigation ---------- */
+const SECCIONES = [
+  ['tickets','Tickets'],['panel','Panel KPI'],null,['empresas','Empresas'],['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario'],
+];
+function pintarNav(){
+  const items = SECCIONES.slice(); if (esAdmin()) items.push(null, ['importar','Importar fotos']);
+  $('#nav').innerHTML = items.map(i => i ? `<button data-v="${i[0]}" class="${vista===i[0]?'on':''}">${ico[i[0]]}${i[1]}</button>` : '<div class="sep"></div>').join('');
+  $('#tabbar').innerHTML = [['tickets','Tickets'],['panel','Panel'],['empresas','Empresas'],['mas','Más']].map(i => `<button data-v="${i[0]}" class="${vista===i[0]||(i[0]==='mas'&&['tecnicos','sedes','preciario','importar'].includes(vista))?'on':''}">${i[0]==='mas'?ico.preciario:ico[i[0]]}${i[1]}</button>`).join('');
+  document.querySelectorAll('#nav button,#tabbar button').forEach(b => b.onclick = () => b.dataset.v==='mas' ? menuMas() : ir(b.dataset.v));
+}
+function menuMas(){
+  const ops=[['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario']]; if(esAdmin()) ops.push(['importar','Importar fotos']);
+  modal(`<h3>Más secciones</h3><div class="bars" style="margin-top:12px">${ops.map(o=>`<button class="btn ghost" data-v="${o[0]}" style="justify-content:flex-start">${ico[o[0]]} ${o[1]}</button>`).join('')}</div>`, null);
+  document.querySelectorAll('.modal [data-v]').forEach(b=>b.onclick=()=>{cerrarModal();ir(b.dataset.v)});
+}
+async function ir(v, arg){ vista=v; pintarNav(); window.scrollTo(0,0); await VISTAS[v](arg); }
+
+async function cargar(t, order){ const { data, error } = await sb.from(t).select('*').order(order||'id'); if(error){toast('Error: '+error.message);return []} cache[t]=data; return data; }
+
+/* ---------- Tickets ---------- */
+async function vTickets(){
+  const main=$('#main');
+  main.innerHTML = `<div class="top"><div><h2>Tickets</h2><div class="sub" id="tkSub">Cargando…</div></div>${esAdmin()?`<button class="btn accent" id="nuevo">${ico.mas} Nuevo ticket</button>`:''}</div>
+  <div class="filters"><div class="chips" id="chips"></div></div>
+  <div class="filters"><input class="search" id="q" placeholder="Buscar por código, sede, descripción…" value="${esc(filtro.q)}">
+    <select id="fu"><option value="">Todas las urgencias</option>${Object.keys(URG).map(u=>`<option ${filtro.urg===u?'selected':''}>${u}</option>`).join('')}</select>
+    <select id="ft"><option value="">Todos los técnicos</option></select></div>
+  <div class="grid" id="lista"></div>`;
+  if (esAdmin()) $('#nuevo').onclick = () => editarTicket(null);
+  const [tks, tecs] = await Promise.all([cargar('tickets','fecha_registro'), cargar('tecnicos','nombre')]);
+  $('#ft').innerHTML += tecs.map(t=>`<option ${filtro.tec===t.nombre?'selected':''}>${esc(t.nombre)}</option>`).join('');
+  $('#q').oninput = e => { filtro.q=e.target.value; pintar(); };
+  $('#fu').onchange = e => { filtro.urg=e.target.value; pintar(); };
+  $('#ft').onchange = e => { filtro.tec=e.target.value; pintar(); };
+  function pintar(){
+    const ord = {ALTA:0,MEDIA:1,BAJA:2};
+    const base = tks.filter(t => (!filtro.urg||t.urgencia===filtro.urg) && (!filtro.tec||t.tecnico===filtro.tec) &&
+      (!filtro.q || [t.codigo,t.sede,t.descripcion,t.trabajos,t.empresa,t.tecnico].join(' ').toLowerCase().includes(filtro.q.toLowerCase())));
+    const cuenta = e => base.filter(t => e==='Todos' || (e==='Abiertos' ? t.estado!=='Finalizado' : t.estado===e)).length;
+    $('#chips').innerHTML = ['Abiertos',...ESTADOS,'Todos'].map(e=>`<button class="chip ${filtro.estado===e?'on':''}" data-e="${e}">${e}<span class="n">${cuenta(e)}</span></button>`).join('');
+    document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{filtro.estado=c.dataset.e;pintar()});
+    const lista = base.filter(t => filtro.estado==='Todos' || (filtro.estado==='Abiertos' ? t.estado!=='Finalizado' : t.estado===filtro.estado))
+      .sort((a,b)=>(ord[a.urgencia]??3)-(ord[b.urgencia]??3) || new Date(b.fecha_registro)-new Date(a.fecha_registro));
+    $('#tkSub').textContent = `${tks.length} tickets en total · ${tks.filter(t=>t.estado!=='Finalizado').length} abiertos`;
+    $('#lista').innerHTML = lista.length ? lista.map(tarjeta).join('') : `<div class="empty" style="grid-column:1/-1">No hay tickets con estos filtros.</div>`;
+    document.querySelectorAll('.tk').forEach(c=>c.onclick=()=>ir('ticket', c.dataset.id));
+  }
+  pintar();
+}
+const bEstado = e => `<span class="badge b-${esc((e||'').split(' ')[0])}">${esc(e)}</span>`;
+const bUrg = u => u ? `<span class="badge b-${u}">${u[0]+u.slice(1).toLowerCase()}</span>` : '';
+function tarjeta(t){
+  const txt = (t.trabajos||t.descripcion||'').replace(/^DESCRIPCI[ÓO]N:\s*/i,'');
+  return `<div class="tk u-${t.urgencia} e-${esc(t.estado)}" data-id="${t.id}">
+    <div class="row"><span class="code">${esc(t.codigo)}</span>${bEstado(t.estado)}</div>
+    <div class="sede">${esc(t.sede||'Sede sin indicar')}</div>
+    <div class="desc">${esc(txt)}</div>
+    <div class="row"><div class="meta"><span>${ico.user}${esc(t.tecnico||'Sin asignar')}</span><span>${ico.cal}${fmtF(t.fecha_registro)}</span></div>${bUrg(t.urgencia)}</div>
+  </div>`;
+}
+
+async function vTicket(id){
+  const main=$('#main'); main.innerHTML='<div class="sub">Cargando…</div>';
+  const [{data:t},{data:fotos},emps] = await Promise.all([
+    sb.from('tickets').select('*').eq('id',id).single(),
+    sb.from('fotos').select('*').eq('ticket_id',id).order('creado_en'),
+    cache.empresas || cargar('empresas','nombre')]);
+  if(!t){ main.innerHTML='<div class="empty">Ticket no encontrado.</div>'; return; }
+  const puedeEditar = esAdmin() || t.tecnico===perfil.tecnico;
+  const emp = emps.find(e=>e.nombre===t.empresa);
+  main.innerHTML = `<button class="back" id="volver">← Volver a tickets</button>
+  <div class="top"><div><h2>${esc(t.codigo)}</h2><div class="sub">${esc(t.sede||'Sede sin indicar')}</div></div>
+    <div class="actions">${bUrg(t.urgencia)} ${bEstado(t.estado)} ${t.certificado?'<span class="badge b-Finalizado">Certificado</span>':''}</div></div>
+  <div class="panel"><div class="actions">
+    ${puedeEditar?`<button class="btn" id="editar">Editar</button>`:''}
+    ${puedeEditar&&t.estado!=='Finalizado'?`<button class="btn ghost" id="finalizar">Marcar finalizado</button>`:''}
+    ${esAdmin()?`<button class="btn accent" id="enviar">Enviar a ${esc(t.empresa||'subcontrata')}</button>`:''}
+    ${t.carpeta_drive?`<a class="btn ghost" href="${esc(t.carpeta_drive)}" target="_blank" rel="noopener">Carpeta de Drive</a>`:''}
+    ${esAdmin()?`<button class="btn danger" id="borrar" style="margin-left:auto">Eliminar</button>`:''}
+  </div></div>
+  <div class="panel"><h3>Datos del ticket</h3><div class="dl">
+    <div><small>Empresa / subcontrata</small>${esc(t.empresa||'—')}</div>
+    <div><small>Técnico</small>${esc(t.tecnico||'Sin asignar')}</div>
+    <div><small>Correo asignado</small>${esc(t.correo_asignado||'—')}</div>
+    <div><small>Fecha de registro</small>${fmtFH(t.fecha_registro)}</div>
+    <div><small>Contacto en sede</small>${esc(t.contacto_sede||'—')}</div>
+    <div><small>Coste preciario</small>${eur(t.coste)}</div>
+    <div><small>Envío</small>${t.estado_envio==='Enviado'?`<span class="badge b-env">Enviado ${fmtFH(t.enviado_en)}</span>`:'<span class="badge b-noenv">Pendiente</span>'}</div>
+    <div><small>Archivo de origen</small>${esc(t.archivo_origen||'—')}</div>
+  </div></div>
+  <div class="panel"><h3>Trabajos a realizar</h3><div class="pre">${esc(t.trabajos||'—')}</div></div>
+  <div class="panel"><h3>Notas / proceso de los trabajos</h3><div class="pre">${esc(t.descripcion||'—')}</div></div>
+  <div class="panel"><div class="row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="margin:0">Fotografías (${fotos.length})</h3>
+    <label class="btn ghost sm" style="margin:0;text-transform:none;letter-spacing:0;color:var(--navy)">${ico.cam.replace('<svg','<svg width="16" height="16"')} Añadir fotos<input type="file" accept="image/*" multiple capture="environment" id="subir" hidden></label></div>
+    <div class="photos" id="fotos">${fotos.length?'':'<div class="sub">Sin fotos todavía.</div>'}</div></div>
+  <div class="panel"><h3>Planos</h3><div id="planos">${t.planos?'':'<div class="sub">Sin planos.</div>'}</div>
+    ${puedeEditar?`<label class="btn ghost sm" style="margin-top:10px;text-transform:none;letter-spacing:0;color:var(--navy);display:inline-flex">Subir plano<input type="file" accept="image/*,application/pdf" id="subirPlano" hidden></label>`:''}</div>`;
+  $('#volver').onclick = () => ir('tickets');
+  if ($('#editar')) $('#editar').onclick = () => editarTicket(t);
+  if ($('#finalizar')) $('#finalizar').onclick = async () => { const {error}=await sb.from('tickets').update({estado:'Finalizado'}).eq('id',t.id); error?toast(error.message):(toast('Ticket finalizado'),ir('ticket',t.id)); };
+  if ($('#borrar')) $('#borrar').onclick = () => modal(`<h3>¿Eliminar ${esc(t.codigo)}?</h3><p class="sub">Se borrarán el ticket y sus fotos. No se puede deshacer.</p>`, async ()=>{ const {error}=await sb.from('tickets').delete().eq('id',t.id); if(error) return toast(error.message); toast('Ticket eliminado'); ir('tickets'); }, 'Eliminar');
+  if ($('#enviar')) $('#enviar').onclick = () => enviar(t, emp);
+  // fotos
+  const subidas = fotos.filter(f=>f.subida);
+  if (subidas.length){ const { data:urls } = await sb.storage.from('fotos').createSignedUrls(subidas.map(f=>f.ruta), 3600); subidas.forEach((f,i)=>f.url=urls?.[i]?.signedUrl); }
+  $('#fotos').innerHTML += fotos.map(f => f.url ? `<div class="ph" data-u="${esc(f.url)}"><img loading="lazy" src="${esc(f.url)}" alt="Foto"></div>` : `<div class="ph">Foto pendiente de importar</div>`).join('');
+  document.querySelectorAll('.ph[data-u]').forEach(p=>p.onclick=()=>{const l=document.createElement('div');l.className='lightbox';l.innerHTML=`<img src="${esc(p.dataset.u)}">`;l.onclick=()=>l.remove();document.body.appendChild(l)});
+  $('#subir').onchange = async e => {
+    const files=[...e.target.files]; if(!files.length) return; toast(`Subiendo ${files.length} foto(s)…`);
+    for (const f of files){ const ruta=`${t.id}/${Date.now()}-${Math.random().toString(36).slice(2,7)}.${(f.name.split('.').pop()||'jpg').toLowerCase()}`;
+      const up = await sb.storage.from('fotos').upload(ruta, f, {contentType:f.type});
+      if (up.error){ toast('Error: '+up.error.message); continue; }
+      await sb.from('fotos').insert({ticket_id:t.id, ruta, subida:true}); }
+    ir('ticket', t.id);
+  };
+  if (t.planos){ const { data } = await sb.storage.from('planos').createSignedUrl(t.planos, 3600); if (data) $('#planos').innerHTML = /\.pdf$/i.test(t.planos) ? `<a class="btn ghost sm" href="${esc(data.signedUrl)}" target="_blank" rel="noopener">Abrir plano (PDF)</a>` : `<img src="${esc(data.signedUrl)}" style="max-width:100%;border-radius:10px">`; }
+  if ($('#subirPlano')) $('#subirPlano').onchange = async e => { const f=e.target.files[0]; if(!f) return;
+    const ruta=`${t.id}/${Date.now()}-${f.name.replace(/[^\w.\-]/g,'_')}`; const up=await sb.storage.from('planos').upload(ruta,f,{contentType:f.type});
+    if(up.error) return toast(up.error.message); await sb.from('tickets').update({planos:ruta}).eq('id',t.id); ir('ticket',t.id); };
+}
+
+function enviar(t, emp){
+  const para = emp?.correo || '';
+  const asunto = `Ticket ${t.codigo} · ${t.sede||''} · Urgencia ${t.urgencia||''}`;
+  const cuerpo = `Hola,\n\nOs enviamos el ticket ${t.codigo} para su ejecución.\n\nSede: ${t.sede||'—'}\nUrgencia: ${URG[t.urgencia]||'—'}\nTécnico asignado: ${t.tecnico||'—'}\nContacto en sede: ${t.contacto_sede||'—'}\n\n${t.trabajos||''}\n\n${t.carpeta_drive?'Documentación gráfica: '+t.carpeta_drive+'\n\n':''}Un saludo.`;
+  modal(`<h3>Enviar ticket a ${esc(t.empresa||'la subcontrata')}</h3><p class="sub">Se abrirá tu correo con el mensaje preparado. Revísalo y envíalo desde allí; el ticket quedará marcado como enviado.</p>
+    <label>Para</label><input id="mPara" value="${esc(para)}"><label>Asunto</label><input id="mAs" value="${esc(asunto)}"><label>Mensaje</label><textarea id="mCu" style="min-height:220px">${esc(cuerpo)}</textarea>`,
+    async () => {
+      const href = 'mailto:' + encodeURIComponent($('#mPara').value) + '?subject=' + encodeURIComponent($('#mAs').value) + '&body=' + encodeURIComponent($('#mCu').value);
+      location.href = href;
+      await sb.from('tickets').update({estado_envio:'Enviado', enviado_en:new Date().toISOString()}).eq('id',t.id);
+      setTimeout(()=>ir('ticket',t.id), 500);
+    }, 'Abrir correo');
+}
+
+async function editarTicket(t){
+  const [tecs, emps, sedes] = await Promise.all([cache.tecnicos||cargar('tecnicos','nombre'), cache.empresas||cargar('empresas','nombre'), cache.sedes||cargar('sedes','nombre')]);
+  const nuevo = !t; t = t || {estado:'Pendiente', urgencia:'MEDIA'};
+  const soloTec = !esAdmin();
+  const opt = (arr, val) => '<option value=""></option>' + arr.map(x=>`<option ${x===val?'selected':''}>${esc(x)}</option>`).join('');
+  const dis = soloTec ? 'disabled' : '';
+  modal(`<h3>${nuevo?'Nuevo ticket':'Editar '+esc(t.codigo)}</h3>
+   <div class="two">
+    <div><label>Código</label><input id="eCod" value="${esc(t.codigo||'')}" ${dis} placeholder="GESTIC-…"></div>
+    <div><label>Urgencia</label><select id="eUrg" ${dis}>${Object.entries(URG).map(([k,v])=>`<option value="${k}" ${t.urgencia===k?'selected':''}>${v}</option>`).join('')}</select></div>
+    <div><label>Estado</label><select id="eEst">${ESTADOS.map(e=>`<option ${t.estado===e?'selected':''}>${e}</option>`).join('')}</select></div>
+    <div><label>Técnico</label><select id="eTec" ${dis}>${opt(tecs.map(x=>x.nombre), t.tecnico)}</select></div>
+    <div><label>Empresa</label><select id="eEmp" ${dis}>${opt(emps.map(x=>x.nombre), t.empresa)}</select></div>
+    <div><label>Coste preciario (€)</label><input id="eCos" type="number" step="0.01" value="${t.coste??''}" ${dis}></div>
+   </div>
+   <label>Centro / sede</label><input id="eSede" list="dlSedes" value="${esc(t.sede||'')}" ${dis}><datalist id="dlSedes">${sedes.map(s=>`<option value="${esc((s.codigo?s.codigo+' - ':'')+s.nombre)}">`).join('')}</datalist>
+   <label>Contacto en sede</label><input id="eCon" value="${esc(t.contacto_sede||'')}" ${dis}>
+   <label>Trabajos a realizar</label><textarea id="eTra" ${dis}>${esc(t.trabajos||'')}</textarea>
+   <label>Notas / proceso de los trabajos</label><textarea id="eDes">${esc(t.descripcion||'')}</textarea>
+   <label>Carpeta de Drive (enlace)</label><input id="eDri" value="${esc(t.carpeta_drive||'')}" ${dis}>
+   <label class="check"><input type="checkbox" id="eCer" ${t.certificado?'checked':''}> Certificado</label>`,
+   async () => {
+     let d = { estado:$('#eEst').value, descripcion:$('#eDes').value||null, certificado:$('#eCer').checked };
+     if (!soloTec) Object.assign(d, { codigo:$('#eCod').value.trim(), urgencia:$('#eUrg').value, tecnico:$('#eTec').value||null, empresa:$('#eEmp').value||null,
+       coste:$('#eCos').value===''?null:Number($('#eCos').value), sede:$('#eSede').value||null, contacto_sede:$('#eCon').value||null, trabajos:$('#eTra').value||null, carpeta_drive:$('#eDri').value||null,
+       correo_asignado: tecs.find(x=>x.nombre===$('#eTec').value)?.correo || null });
+     if (!soloTec && !d.codigo) { toast('El código es obligatorio'); return false; }
+     const r = nuevo ? await sb.from('tickets').insert(d).select().single() : await sb.from('tickets').update(d).eq('id',t.id).select().single();
+     if (r.error) { toast(r.error.message.includes('duplicate')?'Ya existe un ticket con ese código':r.error.message); return false; }
+     toast('Guardado'); ir('ticket', r.data.id);
+   }, 'Guardar');
+}
+
+/* ---------- Panel KPI ---------- */
+async function vPanel(){
+  const tks = await cargar('tickets','fecha_registro');
+  const n = f => tks.filter(f).length;
+  const agrupa = k => Object.entries(tks.reduce((a,t)=>{const v=t[k]||'Sin indicar';a[v]=(a[v]||0)+1;return a},{})).sort((a,b)=>b[1]-a[1]);
+  const barras = (arr) => { const max=Math.max(...arr.map(a=>a[1]),1); return `<div class="bars">${arr.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><div class="t"><i style="width:${v/max*100}%"></i></div><b>${v}</b></div>`).join('')}</div>`; };
+  const abiertos = tks.filter(t=>t.estado!=='Finalizado');
+  const dias = abiertos.length ? Math.round(abiertos.reduce((s,t)=>s+(Date.now()-new Date(t.fecha_registro))/864e5,0)/abiertos.length) : 0;
+  $('#main').innerHTML = `<div class="top"><div><h2>Panel de control</h2><div class="sub">Subcontratas, técnicos y SLA</div></div></div>
+  <div class="kpis">
+    <div class="kpi"><small>Total tickets</small><div class="v">${tks.length}</div></div>
+    <div class="kpi"><small>Abiertos</small><div class="v c-pend">${abiertos.length}</div></div>
+    <div class="kpi"><small>Urgencia alta abiertos</small><div class="v c-alta">${n(t=>t.urgencia==='ALTA'&&t.estado!=='Finalizado')}</div></div>
+    <div class="kpi"><small>Finalizados</small><div class="v c-fin">${n(t=>t.estado==='Finalizado')}</div></div>
+    <div class="kpi"><small>Días medios abiertos</small><div class="v">${dias}</div></div>
+    <div class="kpi"><small>Coste preciario</small><div class="v" style="font-size:24px">${eur(tks.reduce((s,t)=>s+Number(t.coste||0),0))}</div></div>
+  </div>
+  <div class="kgrid">
+    <div class="panel"><h3>Por urgencia</h3>${barras(agrupa('urgencia'))}</div>
+    <div class="panel"><h3>Por estado</h3>${barras(agrupa('estado'))}</div>
+    <div class="panel"><h3>Por subcontrata</h3>${barras(agrupa('empresa'))}</div>
+    <div class="panel"><h3>Por técnico</h3>${barras(agrupa('tecnico'))}</div>
+    <div class="panel"><h3>Envío a subcontratas</h3>${barras(agrupa('estado_envio'))}</div>
+    <div class="panel"><h3>Certificación</h3>${barras([['Certificados',n(t=>t.certificado)],['Sin certificar',n(t=>!t.certificado)]])}</div>
+  </div>`;
+}
+
+/* ---------- Catálogos ---------- */
+const CAT = {
+  empresas:{titulo:'Empresas', sub:'Subcontratas y correo de destino de los tickets', orden:'nombre', campos:[['nombre','Empresa / subcontrata'],['correo','Correo de destino','email']]},
+  tecnicos:{titulo:'Técnicos', sub:'Quien tenga aquí su correo puede crear su cuenta en la app', orden:'nombre', campos:[['nombre','Nombre'],['correo','Correo','email']]},
+  sedes:{titulo:'Sedes', sub:'Centros donde se realizan los trabajos', orden:'nombre', campos:[['codigo','Código'],['nombre','Centro / sede']]},
+  preciario:{titulo:'Preciario', sub:'Preciario oficial de cableado y mano de obra', orden:'clave', campos:[['clave','Artículo'],['descripcion','Descripción'],['precio','Precio','number']]},
+};
+async function vCatalogo(tabla){
+  const c = CAT[tabla]; const filas = await cargar(tabla, c.orden);
+  let q='';
+  $('#main').innerHTML = `<div class="top"><div><h2>${c.titulo}</h2><div class="sub">${c.sub} · ${filas.length} registros</div></div>${esAdmin()?`<button class="btn accent" id="nuevo">${ico.mas} Añadir</button>`:''}</div>
+   <div class="filters"><input class="search" id="q" placeholder="Buscar…"></div><div id="tabla"></div>`;
+  const pintar = () => {
+    const f = filas.filter(r => !q || c.campos.some(([k])=>String(r[k]??'').toLowerCase().includes(q)));
+    $('#tabla').innerHTML = `<table><thead><tr>${c.campos.map(x=>`<th>${x[1]}</th>`).join('')}${esAdmin()?'<th></th>':''}</tr></thead><tbody>${
+      f.map(r=>`<tr>${c.campos.map(([k,,t])=>t==='number'?`<td class="num">${eur(r[k])}</td>`:t==='email'&&r[k]?`<td><a href="mailto:${esc(r[k])}">${esc(r[k])}</a></td>`:`<td>${esc(r[k]??'—')}</td>`).join('')}
+      ${esAdmin()?`<td><div class="actions"><button class="btn ghost sm" data-ed="${r.id}">Editar</button><button class="btn danger sm" data-del="${r.id}">Borrar</button></div></td>`:''}</tr>`).join('') || `<tr><td colspan="9" class="sub">Sin resultados</td></tr>`}</tbody></table>`;
+    document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>form(filas.find(r=>r.id==b.dataset.ed)));
+    document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const r=filas.find(r=>r.id==b.dataset.del); modal(`<h3>¿Borrar «${esc(r[c.campos[0][0]])}»?</h3><p class="sub">No se puede deshacer.</p>`, async()=>{const {error}=await sb.from(tabla).delete().eq('id',r.id); if(error) return toast(error.message); toast('Borrado'); vCatalogo(tabla);}, 'Borrar');});
+  };
+  $('#q').oninput = e => { q=e.target.value.toLowerCase(); pintar(); };
+  if (esAdmin()) $('#nuevo').onclick = () => form(null);
+  function form(r){
+    modal(`<h3>${r?'Editar':'Añadir'} · ${c.titulo}</h3>${c.campos.map(([k,l,t])=>`<label>${l}</label><input id="c_${k}" type="${t==='number'?'number':t||'text'}" step="0.01" value="${esc(r?.[k]??'')}">`).join('')}`,
+      async () => { const d={}; c.campos.forEach(([k,,t])=>{const v=$('#c_'+k).value.trim(); d[k]= v===''?null:(t==='number'?Number(v):v)});
+        const res = r ? await sb.from(tabla).update(d).eq('id',r.id) : await sb.from(tabla).insert(d);
+        if (res.error){ toast(res.error.message); return false; } toast('Guardado'); vCatalogo(tabla); }, 'Guardar');
+  }
+  pintar();
+}
+
+/* ---------- Importar fotos (admin) ---------- */
+async function vImportar(){
+  const { data: pend } = await sb.from('fotos').select('id,ticket_id,ruta_original').eq('subida',false);
+  $('#main').innerHTML = `<div class="top"><div><h2>Importar fotos</h2><div class="sub">Traer las fotos que había en AppSheet</div></div></div>
+  <div class="panel"><p style="margin-top:0">Hay <b>${pend.length}</b> fotos de AppSheet pendientes de traer.</p>
+  <ol style="color:var(--muted);padding-left:18px;line-height:1.7"><li>En Google Drive, abre la carpeta de la app de AppSheet (<i>appsheet › data › CONTROL_TICKETS_MASTER…</i>) y descarga la carpeta <b>Fotos_Tickets</b>.</li><li>Descomprímela en tu ordenador.</li><li>Pulsa el botón y elige esa carpeta <b>Fotos_Tickets</b>.</li></ol>
+  <label class="btn accent" style="text-transform:none;letter-spacing:0;color:#fff;display:inline-flex;margin-top:6px">${ico.importar.replace('<svg','<svg width="18" height="18"')} Elegir carpeta Fotos_Tickets<input type="file" id="dir" webkitdirectory multiple hidden></label>
+  <div id="prog" class="hidden"><div class="progress"><i id="bar"></i></div><p class="sub" id="ptxt"></p></div></div>`;
+  $('#dir').onchange = async e => {
+    const files = [...e.target.files]; const porNombre = {};
+    files.forEach(f => { const p=(f.webkitRelativePath||f.name).split('/'); porNombre[p.slice(-2).join('/')] = f; });
+    const tareas = pend.map(p => ({p, f: porNombre[p.ruta_original.split('/').slice(-2).join('/')]})).filter(x=>x.f);
+    $('#prog').classList.remove('hidden'); let ok=0, err=0;
+    for (const [i,{p,f}] of tareas.entries()){
+      const ruta = `${p.ticket_id}/${p.ruta_original.split('/').pop()}`;
+      const up = await sb.storage.from('fotos').upload(ruta, f, {contentType:f.type||'image/jpeg', upsert:true});
+      if (up.error) err++; else { await sb.from('fotos').update({ruta, subida:true}).eq('id',p.id); ok++; }
+      $('#bar').style.width = ((i+1)/tareas.length*100)+'%'; $('#ptxt').textContent = `${i+1} de ${tareas.length} · ${ok} subidas${err?` · ${err} con error`:''}`;
+    }
+    $('#ptxt').textContent = `Terminado: ${ok} fotos importadas${err?`, ${err} con error`:''}. ${pend.length-tareas.length>0?`${pend.length-tareas.length} no se encontraron en la carpeta elegida.`:''}`;
+  };
+}
+
+/* ---------- Modal ---------- */
+function modal(html, onOk, okTxt){
+  cerrarModal(); const m=document.createElement('div'); m.className='modal';
+  m.innerHTML = `<div class="box">${html}<div class="foot"><button class="btn ghost" data-x>${onOk?'Cancelar':'Cerrar'}</button>${onOk?`<button class="btn" data-ok>${okTxt||'Aceptar'}</button>`:''}</div></div>`;
+  m.onclick = e => { if (e.target===m || e.target.dataset.x!==undefined) cerrarModal(); };
+  if (onOk) m.querySelector('[data-ok]').onclick = async b => { b.target.disabled=true; const r = await onOk(); if (r===false) b.target.disabled=false; else cerrarModal(); };
+  document.body.appendChild(m);
+}
+function cerrarModal(){ document.querySelector('.modal')?.remove(); }
+
+const VISTAS = { tickets:vTickets, ticket:vTicket, panel:vPanel, importar:vImportar,
+  empresas:()=>vCatalogo('empresas'), tecnicos:()=>vCatalogo('tecnicos'), sedes:()=>vCatalogo('sedes'), preciario:()=>vCatalogo('preciario') };
+
+const { data:{ session } } = await sb.auth.getSession();
+if (!session) $('#login').classList.remove('hidden');
+</script>
+</body>
+</html>

@@ -231,8 +231,30 @@ const ico = {
   mas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" width="18" height="18"><path d="M12 5v14M5 12h14"/></svg>',
 };
 
-let perfil = null, vista = 'tickets', cache = {}, filtro = {estado:'Abiertos', q:'', urg:'', tec:''};
+let perfil = null, vista = 'tickets', cache = {}, filtro = {estado:'Abiertos', q:'', urg:'', tec:'', fin:'', finDia:''};
 const esAdmin = () => perfil?.rol === 'admin';
+/* periodo de cierre (fecha en que se finalizó el ticket) */
+const PERIODOS = [['','Cualquier fecha de cierre'],['hoy','Finalizados hoy'],['ayer','Finalizados ayer'],['semana','Finalizados esta semana'],['semana_pasada','Finalizados la semana pasada'],['mes','Finalizados este mes'],['dia','Finalizados un día concreto…'],['sem','Finalizados la semana de…']];
+function rangoCierre(tipo, dia){
+  if(!tipo) return null;
+  const d0 = x => { const d=new Date(x); d.setHours(0,0,0,0); return d; }, mas = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+  const lunesDe = d => mas(d0(d), -((d0(d).getDay()+6)%7));
+  const hoy = d0(new Date());
+  const elegido = dia ? d0(dia+'T00:00') : null;
+  switch(tipo){
+    case 'hoy': return [hoy, mas(hoy,1)];
+    case 'ayer': return [mas(hoy,-1), hoy];
+    case 'semana': return [lunesDe(hoy), mas(lunesDe(hoy),7)];
+    case 'semana_pasada': return [mas(lunesDe(hoy),-7), lunesDe(hoy)];
+    case 'mes': return [new Date(hoy.getFullYear(),hoy.getMonth(),1), new Date(hoy.getFullYear(),hoy.getMonth()+1,1)];
+    case 'dia': return elegido ? [elegido, mas(elegido,1)] : null;
+    case 'sem': return elegido ? [lunesDe(elegido), mas(lunesDe(elegido),7)] : null;
+  }
+  return null;
+}
+const enRango = (t, r) => !r || (t.estado==='Finalizado' && t.finalizado_en && new Date(t.finalizado_en)>=r[0] && new Date(t.finalizado_en)<r[1]);
+const txtRango = r => { if(!r) return ''; const f=d=>d.toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'}); const fin=new Date(r[1]-1); return (r[1]-r[0])<=86400000 ? f(r[0]) : f(r[0])+' – '+f(fin); };
+const selPeriodo = (id, val, idDia, dia) => `<select id="${id}">${PERIODOS.map(p=>`<option value="${p[0]}" ${val===p[0]?'selected':''}>${p[1]}</option>`).join('')}</select><input type="date" id="${idDia}" value="${dia||''}" style="${['dia','sem'].includes(val)?'':'display:none'}">`;
 
 function toast(t){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),2600); }
 function lmsg(t, err){ const m=$('#lMsg'); m.textContent=t; m.className='msg'+(err?' err':''); }
@@ -300,7 +322,9 @@ async function vTickets(){
   <div class="filters"><div class="chips" id="chips"></div></div>
   <div class="filters"><input class="search" id="q" placeholder="Buscar por código, sede, descripción…" value="${esc(filtro.q)}">
     <select id="fu"><option value="">Todas las urgencias</option>${Object.keys(URG).map(u=>`<option ${filtro.urg===u?'selected':''}>${u}</option>`).join('')}</select>
-    <select id="ft"><option value="">Todos los técnicos</option></select></div>
+    <select id="ft"><option value="">Todos los técnicos</option></select>
+    ${selPeriodo('ff', filtro.fin, 'ffd', filtro.finDia)}</div>
+  <div class="sub" id="finInfo" style="margin:-4px 0 12px"></div>
   <div class="grid" id="lista"></div>`;
   if (esAdmin()) $('#nuevo').onclick = () => editarTicket(null);
   const [tks, tecs] = await Promise.all([cargar('tickets','fecha_registro'), cargar('tecnicos','nombre')]);
@@ -310,15 +334,21 @@ async function vTickets(){
   $('#q').oninput = e => { filtro.q=e.target.value; pintar(); };
   $('#fu').onchange = e => { filtro.urg=e.target.value; pintar(); };
   $('#ft').onchange = e => { filtro.tec=e.target.value; pintar(); };
+  $('#ff').onchange = e => { filtro.fin=e.target.value; $('#ffd').style.display=['dia','sem'].includes(filtro.fin)?'':'none';
+    if(['dia','sem'].includes(filtro.fin)&&!filtro.finDia){ filtro.finDia=new Date().toISOString().slice(0,10); $('#ffd').value=filtro.finDia; }
+    if(filtro.fin) filtro.estado='Finalizado'; else if(filtro.estado==='Finalizado') filtro.estado='Abiertos'; pintar(); };
+  $('#ffd').onchange = e => { filtro.finDia=e.target.value; pintar(); };
   function pintar(){
+    const rango = rangoCierre(filtro.fin, filtro.finDia);
     const ord = {ALTA:0,MEDIA:1,BAJA:2};
-    const base = tks.filter(t => (!filtro.urg||t.urgencia===filtro.urg) && (!filtro.tec||t.tecnico===filtro.tec) &&
+    const base = tks.filter(t => enRango(t, rango) && (!filtro.urg||t.urgencia===filtro.urg) && (!filtro.tec||t.tecnico===filtro.tec) &&
       (!filtro.q || [t.codigo,t.sede,t.descripcion,t.trabajos,t.empresa,t.tecnico].join(' ').toLowerCase().includes(filtro.q.toLowerCase())));
     const cuenta = e => base.filter(t => e==='Todos' || (e==='Abiertos' ? t.estado!=='Finalizado' : t.estado===e)).length;
     $('#chips').innerHTML = ['Abiertos',...ESTADOS,'Todos'].map(e=>`<button class="chip ${filtro.estado===e?'on':''}" data-e="${e}">${e}<span class="n">${cuenta(e)}</span></button>`).join('');
     document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{filtro.estado=c.dataset.e;pintar()});
     const lista = base.filter(t => filtro.estado==='Todos' || (filtro.estado==='Abiertos' ? t.estado!=='Finalizado' : t.estado===filtro.estado))
-      .sort((a,b)=>(ord[a.urgencia]??3)-(ord[b.urgencia]??3) || new Date(b.fecha_registro)-new Date(a.fecha_registro));
+      .sort((a,b)=> rango ? new Date(b.finalizado_en)-new Date(a.finalizado_en) : (ord[a.urgencia]??3)-(ord[b.urgencia]??3) || new Date(b.fecha_registro)-new Date(a.fecha_registro));
+    $('#finInfo').innerHTML = rango ? `<b>${base.length}</b> ticket${base.length===1?'':'s'} finalizado${base.length===1?'':'s'} · ${txtRango(rango)}` : '';
     $('#tkSub').textContent = `${tks.length} tickets en total · ${tks.filter(t=>t.estado!=='Finalizado').length} abiertos`;
     $('#lista').innerHTML = lista.length ? lista.map(tarjeta).join('') : `<div class="empty" style="grid-column:1/-1">No hay tickets con estos filtros.</div>`;
     document.querySelectorAll('.tk').forEach(c=>c.onclick=()=>ir('ticket', c.dataset.id));
@@ -333,7 +363,7 @@ function tarjeta(t){
     <div class="row"><span class="code">${esc(t.codigo)}</span>${bEstado(t.estado)}</div>
     <div class="sede">${esc(t.sede||'Sede sin indicar')}</div>
     <div class="desc">${esc(txt)}</div>
-    <div class="row"><div class="meta"><span>${ico.user}${esc(t.tecnico||'Sin asignar')}</span><span>${ico.cal}${fmtF(t.fecha_registro)}</span></div>${bUrg(t.urgencia)}</div>
+    <div class="row"><div class="meta"><span>${ico.user}${esc(t.tecnico||'Sin asignar')}</span><span>${ico.cal}${fmtF(t.fecha_registro)}</span>${t.estado==='Finalizado'&&t.finalizado_en?`<span title="Fecha de cierre">✓ ${fmtF(t.finalizado_en)}</span>`:''}</div>${bUrg(t.urgencia)}</div>
   </div>`;
 }
 
@@ -361,6 +391,7 @@ async function vTicket(id){
     <div><small>Técnico</small>${esc(t.tecnico||'Sin asignar')}</div>
     <div><small>Correo asignado</small>${esc(t.correo_asignado||'—')}</div>
     <div><small>Fecha de registro</small>${fmtFH(t.fecha_registro)}</div>
+    ${t.estado==='Finalizado'?`<div><small>Finalizado el</small>${t.finalizado_en?fmtFH(t.finalizado_en):'—'}</div>`:''}
     <div><small>Contacto en sede</small>${esc(t.contacto_sede||'—')}</div>
     
     <div><small>Envío</small>${t.estado_envio==='Enviado'?`<span class="badge b-env">Enviado ${fmtFH(t.enviado_en)}</span>`:'<span class="badge b-noenv">Pendiente</span>'}</div>
@@ -468,6 +499,8 @@ async function vPanel(){
     <div class="kpi"><small>Abiertos</small><div class="v c-pend">${abiertos.length}</div></div>
     <div class="kpi"><small>Urgencia alta abiertos</small><div class="v c-alta">${n(t=>t.urgencia==='ALTA'&&t.estado!=='Finalizado')}</div></div>
     <div class="kpi"><small>Finalizados</small><div class="v c-fin">${n(t=>t.estado==='Finalizado')}</div></div>
+    <div class="kpi" data-fin="hoy" style="cursor:pointer"><small>Finalizados hoy</small><div class="v c-fin">${n(t=>enRango(t,rangoCierre('hoy')))}</div></div>
+    <div class="kpi" data-fin="semana" style="cursor:pointer"><small>Finalizados esta semana</small><div class="v c-fin">${n(t=>enRango(t,rangoCierre('semana')))}</div></div>
     <div class="kpi"><small>Días medios abiertos</small><div class="v">${dias}</div></div>
     ${econ}
   </div>
@@ -478,7 +511,20 @@ async function vPanel(){
     <div class="panel"><h3>Por técnico</h3>${barras(agrupa('tecnico'))}</div>
     <div class="panel"><h3>Envío a subcontratas</h3>${barras(agrupa('estado_envio'))}</div>
     <div class="panel"><h3>Certificación</h3>${barras([['Certificados',n(t=>t.certificado)],['Sin certificar',n(t=>!t.certificado)]])}</div>
-  </div>`;
+  </div>
+  ${esAdmin()?`<div class="panel"><h3>Aviso por correo al finalizar un ticket</h3>
+    <div class="sub" style="margin-bottom:10px">Cuando un técnico marque un ticket como finalizado (en la web o en la hoja), se enviará un correo a esta dirección en 1 o 2 minutos. Para varias personas, sepáralas con comas. Déjalo vacío para no avisar.</div>
+    <div class="filters" style="margin:0"><input id="avisoMail" type="text" placeholder="persona@elecnor.es" style="flex:1;min-width:220px"><button class="btn accent" id="avisoGuardar">Guardar</button></div></div>`:''}`;
+  document.querySelectorAll('.kpi[data-fin]').forEach(k=>k.onclick=()=>{ filtro.fin=k.dataset.fin; filtro.estado='Finalizado'; ir('tickets'); });
+  if (esAdmin()) {
+    sb.from('ajustes').select('email_aviso_fin').eq('id',1).maybeSingle().then(({data})=>{ $('#avisoMail').value=data?.email_aviso_fin||''; });
+    $('#avisoGuardar').onclick = async () => {
+      const v = $('#avisoMail').value.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean);
+      if (v.some(x=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) return toast('Revisa el correo: no parece válido');
+      const {error} = await sb.from('ajustes').update({email_aviso_fin: v.join(', ') || null}).eq('id',1);
+      toast(error ? error.message : (v.length ? 'Guardado: se avisará a '+v.join(', ') : 'Avisos desactivados'));
+    };
+  }
 }
 
 /* ---------- Catálogos ---------- */
@@ -610,23 +656,34 @@ async function vPreciario(){
 }
 
 /* ---------- Rentabilidad (admin) ---------- */
+const bMod = k => k==='MO' ? '<span class="badge" style="background:#fff3e0;color:#e65100">Solo mano de obra</span>' : '<span class="badge" style="background:#e3f2fd;color:#0d47a1">MO + material</span>';
 async function vRentabilidad(){
   const [tks, pre, {data:ps}, precios] = await Promise.all([cargar('tickets','fecha_registro'), cache.preciario||cargar('preciario','item'), sb.from('ticket_partidas').select('*'), datosPrecios()]);
   if (!precios) return ir('tickets');
-  let fEst='', fEmp='', fMes='';
+  let fEst='', fEmp='', fMes='', fMod='', fFin='', fDia='';
   const meses = [...new Set(tks.map(t=>t.fecha_registro?.slice(0,7)).filter(Boolean))].sort().reverse();
   const emps = [...new Set(tks.map(t=>t.empresa).filter(Boolean))].sort();
   $('#main').innerHTML = `<div class="top"><div><h2>Rentabilidad</h2><div class="sub">Lo que pagas a la contrata, lo que te paga la GVA y el margen de cada ticket</div></div>
     <div class="actions"><span class="sub">Gastos sobre la venta</span><input id="gpct" type="number" step="0.01" value="${(cache.gastos*100).toFixed(2)}" style="width:90px"><span class="sub">%</span></div></div>
    <div class="filters"><select id="fe"><option value="">Todos los estados</option>${ESTADOS.map(e=>`<option>${e}</option>`).join('')}</select>
      <select id="fc"><option value="">Todas las contratas</option>${emps.map(e=>`<option>${esc(e)}</option>`).join('')}</select>
-     <select id="fm"><option value="">Todos los meses</option>${meses.map(m=>`<option value="${m}">${new Date(m+'-01').toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</option>`).join('')}</select></div>
-   <div class="kpis" id="rk"></div><div class="panel" id="rc"></div><div id="rt" style="overflow-x:auto"></div>`;
+     <select id="fm"><option value="">Todos los meses (de registro)</option>${meses.map(m=>`<option value="${m}">${new Date(m+'-01').toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</option>`).join('')}</select>
+     <select id="fmo"><option value="">MO + material y solo MO</option><option value="MO+MAT">Solo MO + material</option><option value="MO">Solo mano de obra</option></select>
+     ${selPeriodo('rff','', 'rffd','')}</div>
+   <div class="sub" id="rInfo" style="margin:-4px 0 12px"></div>
+   <div class="kpis" id="rk"></div><div class="panel" id="rmod"></div><div class="panel" id="rc"></div><div id="rt" style="overflow-x:auto"></div>`;
   const pintar = () => {
     const g = cache.gastos;
-    const filas = tks.filter(t=>(!fEst||t.estado===fEst)&&(!fEmp||t.empresa===fEmp)&&(!fMes||t.fecha_registro?.startsWith(fMes)))
+    const rango = rangoCierre(fFin, fDia), modT = t => t.modalidad==='MO' ? 'MO' : 'MO+MAT';
+    const filas = tks.filter(t=>(!fEst||t.estado===fEst)&&(!fEmp||t.empresa===fEmp)&&(!fMes||t.fecha_registro?.startsWith(fMes))&&(!fMod||modT(t)===fMod)&&enRango(t,rango))
       .map(t=>({t, r: sumar(ps.filter(p=>p.ticket_id===t.id).map(p=>calcLinea(p.cantidad, precios[p.preciario_id], t.modalidad, g))), n: ps.filter(p=>p.ticket_id===t.id).length}));
     const con = filas.filter(f=>f.n), tot = sumar(con.map(f=>f.r));
+    $('#rInfo').innerHTML = rango ? `Tickets finalizados · ${txtRango(rango)} · <b>${filas.length}</b>` : '';
+    const grupos = [['MO+MAT','MO + material','Pagas a la contrata el precio de mano de obra + material'],['MO','Solo mano de obra','Pagas solo la mano de obra; el material lo pones tú']];
+    $('#rmod').innerHTML = `<h3>Por modalidad de precio</h3><table><thead><tr><th>Modalidad</th><th style="text-align:right">Tickets</th><th style="text-align:right">Con partidas</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Pago contrata</th><th style="text-align:right">Material propio</th><th style="text-align:right">Beneficio</th><th style="text-align:right">Margen</th></tr></thead><tbody>${
+      grupos.map(([k,nom,ayuda])=>{ const fs=filas.filter(f=>modT(f.t)===k), cs=fs.filter(f=>f.n), s=sumar(cs.map(f=>f.r));
+        return `<tr data-mod="${k}" style="cursor:pointer"><td>${bMod(k)}<div class="cat">${ayuda}</div></td><td class="num">${fs.length}</td><td class="num">${cs.length}</td><td class="num">${eur(s.venta)}</td><td class="num">${eur(s.contrata)}</td><td class="num">${eur(s.material)}</td><td class="num" style="color:${colM(s.margen)}">${eur(s.beneficio)}</td><td class="num" style="color:${colM(s.margen)}">${cs.length?pct(s.margen):'—'}</td></tr>`}).join('')}</tbody></table><div class="sub" style="margin-top:8px">Pulsa una fila para ver solo esos tickets.</div>`;
+    document.querySelectorAll('#rmod tr[data-mod]').forEach(tr=>tr.onclick=()=>{ fMod = fMod===tr.dataset.mod ? '' : tr.dataset.mod; $('#fmo').value=fMod; pintar(); });
     $('#rk').innerHTML = `<div class="kpi"><small>Me paga la GVA</small><div class="v" style="font-size:24px">${eur(tot.venta)}</div></div>
       <div class="kpi"><small>Pago a contratas</small><div class="v" style="font-size:24px">${eur(tot.contrata)}</div></div>
       <div class="kpi"><small>Material propio</small><div class="v" style="font-size:24px">${eur(tot.material)}</div></div>
@@ -636,11 +693,14 @@ async function vRentabilidad(){
     const porEmp = {}; con.forEach(f=>{const k=f.t.empresa||'Sin contrata'; (porEmp[k]=porEmp[k]||[]).push(f.r)});
     $('#rc').innerHTML = `<h3>Por contrata</h3>${Object.keys(porEmp).length?`<table><thead><tr><th>Contrata</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Pago contrata</th><th style="text-align:right">Beneficio</th><th style="text-align:right">Margen</th></tr></thead><tbody>${
       Object.entries(porEmp).map(([k,v])=>{const s=sumar(v);return `<tr><td>${esc(k)}</td><td class="num">${eur(s.venta)}</td><td class="num">${eur(s.contrata)}</td><td class="num" style="color:${colM(s.margen)}">${eur(s.beneficio)}</td><td class="num" style="color:${colM(s.margen)}">${pct(s.margen)}</td></tr>`}).join('')}</tbody></table>`:'<div class="sub">Todavía no hay tickets con partidas. Añádelas en cada ticket, en «Partidas del preciario».</div>'}`;
-    $('#rt').innerHTML = `<table><thead><tr><th>Ticket</th><th>Contrata</th><th>Modalidad</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Pago contrata</th><th style="text-align:right">Beneficio</th><th style="text-align:right">Margen</th></tr></thead><tbody>${
-      filas.map(({t,r,n})=>`<tr data-id="${t.id}" style="cursor:pointer"><td><b>${esc(t.codigo)}</b><div class="cat">${esc(t.sede||'')}</div></td><td>${esc(t.empresa||'—')}</td><td>${t.modalidad==='MO'?'Solo MO':'MO + material'}</td>
+    $('#rt').innerHTML = `<table><thead><tr><th>Ticket</th><th>Contrata</th><th>Cierre</th><th>Modalidad</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Pago contrata</th><th style="text-align:right">Beneficio</th><th style="text-align:right">Margen</th></tr></thead><tbody>${
+      filas.map(({t,r,n})=>`<tr data-id="${t.id}" style="cursor:pointer"><td><b>${esc(t.codigo)}</b><div class="cat">${esc(t.sede||'')}</div></td><td>${esc(t.empresa||'—')}</td><td>${t.estado==='Finalizado'&&t.finalizado_en?fmtF(t.finalizado_en):'<span class="sub">'+esc(t.estado||'')+'</span>'}</td><td>${bMod(modT(t))}</td>
         ${n?`<td class="num">${eur(r.venta)}</td><td class="num">${eur(r.contrata)}</td><td class="num" style="color:${colM(r.margen)}">${eur(r.beneficio)}</td><td class="num" style="color:${colM(r.margen)}">${pct(r.margen)}</td>`:'<td colspan="4" class="sub" style="text-align:right">Sin partidas</td>'}</tr>`).join('')}</tbody></table>`;
     document.querySelectorAll('#rt tr[data-id]').forEach(tr=>tr.onclick=()=>ir('ticket',tr.dataset.id));
   };
+  $('#fmo').onchange=e=>{fMod=e.target.value;pintar()};
+  $('#rff').onchange=e=>{fFin=e.target.value; $('#rffd').style.display=['dia','sem'].includes(fFin)?'':'none'; if(['dia','sem'].includes(fFin)&&!fDia){fDia=new Date().toISOString().slice(0,10);$('#rffd').value=fDia} pintar()};
+  $('#rffd').onchange=e=>{fDia=e.target.value;pintar()};
   $('#fe').onchange=e=>{fEst=e.target.value;pintar()}; $('#fc').onchange=e=>{fEmp=e.target.value;pintar()}; $('#fm').onchange=e=>{fMes=e.target.value;pintar()};
   $('#gpct').onchange=async e=>{ const v=Number(e.target.value); if(!(v>=0&&v<100)) return toast('Porcentaje no válido');
     const {error}=await sb.from('ajustes').update({gastos_pct:v}).eq('id',1); if(error) return toast(error.message); cache.gastos=v/100; toast('Gastos actualizados'); pintar(); };

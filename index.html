@@ -652,7 +652,7 @@ const CODIGO_BOTON_JIRA = `(async()=>{
 const K='__CLAVE__',F='https://grgigjvtbaowaaymfvfi.supabase.co/functions/v1/jira-import';
 if(location.hostname!=='jira.gva.es'){alert('Abre primero jira.gva.es (con la VPN conectada) y pulsa el botón allí.');return}
 const box=document.createElement('div');box.style.cssText='position:fixed;top:16px;right:16px;z-index:99999;background:#fff;border:2px solid #003f87;border-radius:12px;padding:16px 18px;width:380px;font:14px/1.5 sans-serif;color:#1b2433;box-shadow:0 10px 30px rgba(0,0,0,.25);max-height:75vh;overflow:auto';
-box.innerHTML='<b style="color:#003f87;font-size:15px">Control de Tickets · Importar de Jira</b> <small style="color:#888">v3</small>';document.body.appendChild(box);
+box.innerHTML='<b style="color:#003f87;font-size:15px">Control de Tickets · Importar de Jira</b> <small style="color:#888">v4</small>';document.body.appendChild(box);
 const log=t=>{const d=document.createElement('div');d.innerHTML=t;box.appendChild(d);box.scrollTop=1e6};
 const api=async b=>{const r=await fetch(F,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({clave:K},b))});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('error '+r.status));return j};
 const b64=async bl=>{const u=new Uint8Array(await bl.arrayBuffer());let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
@@ -672,15 +672,15 @@ let n=0;for(const a of is.fields.attachment||[]){
 const f=await fetch(a.content,{credentials:'include'});if(!f.ok){log('&nbsp;· '+a.filename+': no se pudo descargar');continue}
 await api({accion:'archivo',codigo:key,destino:'ARCHIVOS',nombre:a.filename,mime:a.mimeType,base64:await b64(await f.blob())});n++}
 log('&nbsp;· '+n+' adjuntos → ARCHIVOS ✓');await api({accion:'terminado',codigo:key,archivos:n+1})}
-if(p.nuevos.length)log('<br><b>Hecho.</b> En 1 o 2 minutos estarán en WORDS y ARCHIVOS. Después pulsa «Ejecutar Proceso Completo» en la hoja.');
+if(p.nuevos.length)log('<br><b>Hecho.</b> En 1 o 2 minutos estarán en WORDS y ARCHIVOS. Tu proceso de la hoja los procesará solo en 1 o 2 minutos más.');
 const t=document.createElement('button');t.textContent='🧪 Probar con un ticket que ya existe';t.style.cssText='margin:12px 8px 0 0;padding:6px 12px;border:1px solid #f57c00;border-radius:8px;background:#fff;color:#f57c00;cursor:pointer';box.appendChild(t);
-t.onclick=async()=>{const key=(prompt('Código del ticket para la prueba (por ejemplo GESTIC-1765342).\\nSe copiará a la carpeta PRUEBA_JIRA del Drive, NO a WORDS ni ARCHIVOS, así que no afecta a la hoja.','GESTIC-')||'').trim().toUpperCase();if(!key)return;
+t.onclick=async()=>{const key=(prompt('Código del ticket para la prueba (por ejemplo GESTIC-1765342).\\nEl Word irá a WORDS y los adjuntos a ARCHIVOS, igual que un ticket nuevo. Como este ya está en la hoja, tu proceso lo omitirá y no se duplicará.','GESTIC-')||'').trim().toUpperCase();if(!key)return;
 try{log('<br><b>PRUEBA · '+key+'</b>');const r2=await fetch('/rest/api/2/issue/'+key+'?fields=summary,attachment',{headers:{Accept:'application/json'}});const is=await r2.json();if(!r2.ok)throw new Error('No encuentro '+key+' en Jira');
 const w=await fetch('/si/jira.issueviews:issue-word/'+key+'/'+key+'.doc',{credentials:'include'});
 if(w.ok){const wb=await w.blob();await api({accion:'archivo',prueba:true,codigo:key,destino:'WORDS',nombre:key+'.doc',mime:'application/msword',base64:await b64(wb)});log('&nbsp;· Word ✓ ('+Math.round(wb.size/1024)+' KB)')}else log('<span style="color:#c00">&nbsp;· Word: error '+w.status+'</span>');
 let n=0;for(const a of is.fields.attachment||[]){const f=await fetch(a.content,{credentials:'include'});if(!f.ok)continue;
 await api({accion:'archivo',prueba:true,codigo:key,destino:'ARCHIVOS',nombre:a.filename,mime:a.mimeType,base64:await b64(await f.blob())});n++;log('&nbsp;· '+a.filename+' ✓')}
-log('<b>Prueba hecha:</b> Word + '+n+' adjuntos. En 1 o 2 minutos estarán en la carpeta <b>PRUEBA_JIRA</b> del Drive. Bórrala cuando acabes.')}catch(e){log('<span style="color:#c00">Error: '+e.message+'</span>')}};
+log('<b>Prueba hecha:</b> Word + '+n+' adjuntos. En 1 o 2 minutos estarán en <b>WORDS</b> y <b>ARCHIVOS</b>.')}catch(e){log('<span style="color:#c00">Error: '+e.message+'</span>')}};
 }catch(e){log('<span style="color:#c00">Error: '+e.message+'</span>')}
 const x=document.createElement('button');x.textContent='Cerrar';x.style.cssText='margin-top:12px;padding:6px 14px;border:0;border-radius:8px;background:#003f87;color:#fff;cursor:pointer';x.onclick=()=>box.remove();box.appendChild(x);
 })();`;
@@ -688,13 +688,13 @@ const JQL_JIRA = 'filter in ("CESDA_Cableado_Cas_sin_asignar","CESDA_Cableado_Ca
 
 async function vJira(){
   const [{data:imp},{data:pend}] = await Promise.all([sb.from('jira_importados').select('*').order('creado_en',{ascending:false}).limit(30), sb.from('jira_archivos').select('id').eq('hecho',false)]);
-  $('#main').innerHTML = `<div class="top"><div><h2>Importar de Jira</h2><div class="sub">Trae el Word y todos los adjuntos de los tickets nuevos de jira.gva.es a tu Drive · botón v3</div></div></div>
+  $('#main').innerHTML = `<div class="top"><div><h2>Importar de Jira</h2><div class="sub">Trae el Word y todos los adjuntos de los tickets nuevos de jira.gva.es a tu Drive · botón v4</div></div></div>
   <div class="panel"><h3>Cómo funciona</h3>
    <ol style="line-height:1.8;padding-left:20px;margin:0">
     <li>Pulsa <b>Crear mi botón</b> y arrastra el botón naranja a tu <b>barra de marcadores</b> de Chrome. Solo hay que hacerlo una vez.</li>
     <li>Conecta la VPN, entra en <b>jira.gva.es</b> y pulsa el marcador «Importar Jira».</li>
     <li>Mira los tickets abiertos (sin asignar y en curso) y <b>solo coge los que no están ya en la hoja</b>. El Word va a <b>WORDS</b> y todos los adjuntos (imágenes, PDF, planos…) a <b>ARCHIVOS</b>.</li>
-    <li>En 1 o 2 minutos están en el Drive. Luego, en la hoja, «🚀 PROCESAR TICKETS → Ejecutar Proceso Completo» como siempre.</li>
+    <li>En 1 o 2 minutos están en el Drive y tu proceso de la hoja los procesa solo. En unos 3 minutos el ticket aparece en la hoja y en la web, sin abrir nada.</li>
    </ol>
    <div class="filters" style="margin:18px 0 0"><button class="btn" id="crear">Crear mi botón</button><span id="boton"></span></div>
    <p class="sub" id="aviso" style="margin-bottom:0">El botón lleva una clave personal: no lo compartas. Si creas uno nuevo, el anterior deja de funcionar.</p></div>

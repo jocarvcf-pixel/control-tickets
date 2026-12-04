@@ -362,7 +362,7 @@ async function vTicket(id){
     <div><small>Correo asignado</small>${esc(t.correo_asignado||'—')}</div>
     <div><small>Fecha de registro</small>${fmtFH(t.fecha_registro)}</div>
     <div><small>Contacto en sede</small>${esc(t.contacto_sede||'—')}</div>
-    <div><small>Coste preciario (hoja)</small>${eur(t.coste)}</div>
+    
     <div><small>Envío</small>${t.estado_envio==='Enviado'?`<span class="badge b-env">Enviado ${fmtFH(t.enviado_en)}</span>`:'<span class="badge b-noenv">Pendiente</span>'}</div>
     <div><small>Archivo de origen</small>${esc(t.archivo_origen||'—')}</div>
   </div></div>
@@ -448,6 +448,15 @@ async function editarTicket(t){
 /* ---------- Panel KPI ---------- */
 async function vPanel(){
   const tks = await cargar('tickets','fecha_registro');
+  let econ = '';
+  const precios = await datosPrecios();
+  if (precios) {
+    const {data:ps} = await sb.from('ticket_partidas').select('*');
+    const tot = sumar((ps||[]).map(p=>{ const t=tks.find(x=>x.id===p.ticket_id); return calcLinea(p.cantidad, precios[p.preciario_id], t?.modalidad, cache.gastos); }));
+    econ = `<div class="kpi"><small>Me paga la GVA</small><div class="v" style="font-size:24px">${eur(tot.venta)}</div></div>
+      <div class="kpi"><small>Pago a contratas</small><div class="v" style="font-size:24px">${eur(tot.contrata)}</div></div>
+      <div class="kpi"><small>Beneficio · ${pct(tot.margen)}</small><div class="v" style="font-size:24px;color:${colM(tot.margen)}">${eur(tot.beneficio)}</div></div>`;
+  }
   const n = f => tks.filter(f).length;
   const agrupa = k => Object.entries(tks.reduce((a,t)=>{const v=t[k]||'Sin indicar';a[v]=(a[v]||0)+1;return a},{})).sort((a,b)=>b[1]-a[1]);
   const barras = (arr) => { const max=Math.max(...arr.map(a=>a[1]),1); return `<div class="bars">${arr.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><div class="t"><i style="width:${v/max*100}%"></i></div><b>${v}</b></div>`).join('')}</div>`; };
@@ -460,7 +469,7 @@ async function vPanel(){
     <div class="kpi"><small>Urgencia alta abiertos</small><div class="v c-alta">${n(t=>t.urgencia==='ALTA'&&t.estado!=='Finalizado')}</div></div>
     <div class="kpi"><small>Finalizados</small><div class="v c-fin">${n(t=>t.estado==='Finalizado')}</div></div>
     <div class="kpi"><small>Días medios abiertos</small><div class="v">${dias}</div></div>
-    <div class="kpi"><small>Coste preciario (hoja)</small><div class="v" style="font-size:24px">${eur(tks.reduce((s,t)=>s+Number(t.coste||0),0))}</div></div>
+    ${econ}
   </div>
   <div class="kgrid">
     <div class="panel"><h3>Por urgencia</h3>${barras(agrupa('urgencia'))}</div>

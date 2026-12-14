@@ -86,6 +86,7 @@ const fecha = d => d ? new Date(d).toLocaleDateString('es-ES', {day:'numeric', m
 const caja = document.getElementById('contenido');
 const token = (location.hash.match(/t=([A-Za-z0-9_-]+)/) || [])[1];
 
+const galeria = (tit, l, vacio) => `<div class="card"><h2>${tit} (${l.length})</h2>${l.length ? `<div class="fotos">${l.map(u => `<a href="${esc(u)}" data-u="${esc(u)}"><img loading="lazy" src="${esc(u)}" alt="Foto"></a>`).join('')}</div>` : `<div class="sub">${vacio}</div>`}</div>`;
 function aviso(titulo, texto){ caja.innerHTML = `<div class="aviso"><h1>${esc(titulo)}</h1><div class="sub">${esc(texto)}</div></div>`; }
 
 async function cargar(){
@@ -112,7 +113,8 @@ async function cargar(){
     </div></div>
     <div class="card"><h2>Trabajos a realizar</h2><p class="texto">${esc(trabajos || 'Sin detallar.')}</p></div>
     ${d.plano ? `<div class="card plano"><h2>Plano</h2>${d.plano.pdf ? `<a class="btn" href="${esc(d.plano.url)}" target="_blank" rel="noopener">Abrir plano (PDF)</a>` : `<a href="${esc(d.plano.url)}" target="_blank" rel="noopener"><img src="${esc(d.plano.url)}" alt="Plano"></a>`}</div>` : ''}
-    <div class="card"><h2>Fotografías (${d.fotos.length})</h2>${d.fotos.length ? `<div class="fotos">${d.fotos.map(u => `<a href="${esc(u)}" data-u="${esc(u)}"><img loading="lazy" src="${esc(u)}" alt="Foto"></a>`).join('')}</div>` : '<div class="sub">Sin fotos.</div>'}</div>
+    ${galeria('Fotos del GESTIC', d.fotos_gestic || [], 'Este GESTIC no trae fotos.')}
+    ${galeria('Fotos de la instalación', d.fotos, 'Todavía no hay fotos de la instalación.')}
     <div class="card" id="med"></div>
     <div class="sub" style="text-align:center">Este enlace caduca el ${fecha(d.caduca_en)}.</div>`;
   datos = d; pintarMed();

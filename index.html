@@ -382,6 +382,7 @@ async function vTicket(id){
     sb.from('tickets').select('*').eq('id',id).single(),
     sb.from('fotos').select('*').eq('ticket_id',id).order('creado_en'),
     cache.empresas || cargar('empresas','nombre')]);
+  const fotosG = (fotos||[]).filter(f=>f.origen==='gestic'), fotosA = (fotos||[]).filter(f=>f.origen!=='gestic');
   if(!t){ main.innerHTML='<div class="empty">Ticket no encontrado.</div>'; return; }
   const puedeEditar = esAdmin() || t.tecnico===perfil.tecnico;
   const emp = emps.find(e=>e.nombre===t.empresa);
@@ -411,9 +412,12 @@ async function vTicket(id){
   <div class="panel"><h3>Trabajos a realizar</h3><div class="pre">${esc(t.trabajos||'—')}</div></div>
   <div class="panel"><h3>Notas / proceso de los trabajos</h3><div class="pre">${esc(t.descripcion||'—')}</div></div>
   <div class="panel"><h3>Mediciones · lo que ha hecho la subcontrata</h3><div id="partidas"><div class="sub">Cargando…</div></div></div>
-  <div class="panel"><div class="row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="margin:0">Fotografías (${fotos.length})</h3>
+  <div class="panel"><h3>Fotos del GESTIC (${fotosG.length})</h3><div class="sub" style="margin:-6px 0 12px">Las que vienen en el GESTIC / Jira (carpeta ARCHIVOS/${esc(t.codigo)} del Drive).</div>
+    <div class="photos" id="fotosG">${fotosG.length?'':'<div class="sub">Este GESTIC no trae fotos.</div>'}</div></div>
+  <div class="panel"><div class="row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="margin:0">Fotos de la instalación · AppSheet (${fotosA.length})</h3>
     <label class="btn ghost sm" style="margin:0;text-transform:none;letter-spacing:0;color:var(--navy)">${ico.cam.replace('<svg','<svg width="16" height="16"')} Añadir fotos<input type="file" accept="image/*" multiple capture="environment" id="subir" hidden></label></div>
-    <div class="photos" id="fotos">${fotos.length?'':'<div class="sub">Sin fotos todavía.</div>'}</div></div>
+    <div class="sub" style="margin:-6px 0 12px">Las que suben los técnicos y subcontratas desde AppSheet o desde aquí.</div>
+    <div class="photos" id="fotos">${fotosA.length?'':'<div class="sub">Sin fotos todavía.</div>'}</div></div>
   <div class="panel"><h3>Planos</h3><div id="planos">${t.planos?'':'<div class="sub">Sin planos.</div>'}</div>
     ${puedeEditar?`<label class="btn ghost sm" style="margin-top:10px;text-transform:none;letter-spacing:0;color:var(--navy);display:inline-flex">Subir plano<input type="file" accept="image/*,application/pdf" id="subirPlano" hidden></label>`:''}</div>`;
   $('#volver').onclick = () => ir('tickets');
@@ -438,16 +442,17 @@ async function vTicket(id){
   const subidas = fotos.filter(f=>f.subida);
   if (subidas.length){ const { data:urls } = await sb.storage.from('fotos').createSignedUrls(subidas.map(f=>f.ruta), 3600); subidas.forEach((f,i)=>f.url=urls?.[i]?.signedUrl); }
   const bx = f => esAdmin() ? `<button class="ph-x" data-del="${f.id}" title="Borrar foto" aria-label="Borrar foto">×</button>` : '';
-  $('#fotos').innerHTML += fotos.map(f => f.url ? `<div class="ph" data-u="${esc(f.url)}"><img loading="lazy" src="${esc(f.url)}" alt="Foto">${bx(f)}</div>` : `<div class="ph">Foto pendiente de importar${bx(f)}</div>`).join('');
+  const ph = f => f.url ? `<div class="ph" data-u="${esc(f.url)}"><img loading="lazy" src="${esc(f.url)}" alt="Foto">${bx(f)}</div>` : `<div class="ph">Foto pendiente de importar${bx(f)}</div>`;
+  $('#fotos').innerHTML += fotosA.map(ph).join(''); $('#fotosG').innerHTML += fotosG.map(ph).join('');
   document.querySelectorAll('.ph-x').forEach(b => b.onclick = ev => {
     ev.stopPropagation();
     const f = fotos.find(x => x.id === b.dataset.del); if (!f) return;
     modal(`<h3>¿Borrar esta foto?</h3>${f.url?`<img src="${esc(f.url)}" style="max-width:100%;max-height:240px;border-radius:10px;display:block;margin:6px 0 10px">`:''}
-      <p class="sub">Se quita de la web y también del Drive (carpeta Fotos_Tickets/${esc(t.codigo)}, va a la papelera) y de la pestaña FOTOS_TICKETS del Excel.</p>`,
+      <p class="sub">${f.origen==='gestic' ? `Se quita de la web y también del Drive (carpeta ARCHIVOS/${esc(t.codigo)}, va a la papelera).` : `Se quita de la web y también del Drive (carpeta Fotos_Tickets/${esc(t.codigo)}, va a la papelera) y de la pestaña FOTOS_TICKETS del Excel.`}</p>`,
       async () => {
         const { error } = await sb.from('fotos').delete().eq('id', f.id);
         if (error) { toast(error.message); return; }
-        if (f.subida && f.ruta && !/^Fotos_Tickets\//.test(f.ruta)) await sb.storage.from('fotos').remove([f.ruta]);
+        if (f.subida && f.ruta && !/^(Fotos_Tickets|ARCHIVOS)\//.test(f.ruta)) await sb.storage.from('fotos').remove([f.ruta]);
         avisarHoja(); toast('Foto borrada'); ir('ticket', t.id);
       }, 'Borrar foto');
   });

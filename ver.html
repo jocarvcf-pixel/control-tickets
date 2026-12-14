@@ -46,6 +46,29 @@ h1{font-size:24px;margin:0 0 4px;letter-spacing:-.01em}
 .pie{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}
 .lightbox{position:fixed;inset:0;background:rgba(10,16,28,.88);display:grid;place-items:center;z-index:50;padding:16px;cursor:zoom-out}
 .lightbox img{max-width:100%;max-height:100%;border-radius:8px}
+.med-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.med-top input[type=search]{flex:1;min-width:180px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit}
+.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted)}
+.est{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px}
+.est-borrador{background:#eef1f5;color:#6b7686}.est-enviado{background:var(--pend-bg);color:var(--pend)}.est-validado{background:var(--fin-bg);color:var(--fin)}
+.cab,.fila{display:grid;grid-template-columns:1fr 110px 110px 100px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.cab{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;text-align:right}.cab span:first-child{text-align:left}
+.fila.con{background:#f7faff}
+.fila b{font-weight:600}.fila .d small{display:block;color:var(--muted);font-size:12px}
+.fila input{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font:inherit;text-align:right}
+.fila input:focus{outline:2px solid var(--navy-2);border-color:transparent}
+.fila .imp{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.fila label{display:block}.fila label small{display:none}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}
+.tot div{background:var(--bg);border-radius:10px;padding:10px 12px}.tot small{display:block;font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.05em}.tot b{font-size:20px;font-variant-numeric:tabular-nums}
+textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;min-height:70px}
+.acc{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px}
+.btn.sec{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.btn.nar{background:var(--accent)}
+.btn:disabled{opacity:.5}
+.msg{padding:10px 12px;border-radius:10px;font-size:14px;margin-bottom:12px}
+.msg.ok{background:var(--fin-bg);color:#1d6b47}.msg.info{background:var(--pend-bg);color:#1f4f9e}.msg.err{background:var(--alta-bg);color:#a12f2f}
+@media (max-width:640px){.cab{display:none}.fila{grid-template-columns:1fr 1fr;row-gap:6px}.fila .d{grid-column:1/-1}.fila .imp{grid-column:1/-1}.fila label small{display:block;font-size:11px;color:var(--muted)}}
 @media (max-width:560px){.top img{height:30px}.top img.gva{height:32px}h1{font-size:21px}}
 </style>
 </head>
@@ -90,8 +113,66 @@ async function cargar(){
     <div class="card"><h2>Trabajos a realizar</h2><p class="texto">${esc(trabajos || 'Sin detallar.')}</p></div>
     ${d.plano ? `<div class="card plano"><h2>Plano</h2>${d.plano.pdf ? `<a class="btn" href="${esc(d.plano.url)}" target="_blank" rel="noopener">Abrir plano (PDF)</a>` : `<a href="${esc(d.plano.url)}" target="_blank" rel="noopener"><img src="${esc(d.plano.url)}" alt="Plano"></a>`}</div>` : ''}
     <div class="card"><h2>Fotografías (${d.fotos.length})</h2>${d.fotos.length ? `<div class="fotos">${d.fotos.map(u => `<a href="${esc(u)}" data-u="${esc(u)}"><img loading="lazy" src="${esc(u)}" alt="Foto"></a>`).join('')}</div>` : '<div class="sub">Sin fotos.</div>'}</div>
+    <div class="card" id="med"></div>
     <div class="sub" style="text-align:center">Este enlace caduca el ${fecha(d.caduca_en)}.</div>`;
+  datos = d; pintarMed();
   document.querySelectorAll('.fotos a').forEach(a => a.onclick = ev => { ev.preventDefault(); const l = document.createElement('div'); l.className = 'lightbox'; l.innerHTML = `<img src="${a.dataset.u}" alt="Foto">`; l.onclick = () => l.remove(); document.body.appendChild(l); });
+}
+
+// ── Mediciones: lo que ha hecho la subcontrata ──
+let datos = null, cant = {}, soloCon = false, filtro = '', aviso2 = null;
+const eur = n => (Number(n)||0).toLocaleString('es-ES',{style:'currency',currency:'EUR'});
+const ESTADO = {borrador:'Borrador · sin enviar', enviado:'Enviado a Elecnor · pendiente de revisar', validado:'Validado por Elecnor'};
+function totales(){ let a=0,b=0; for (const p of datos.partidas){ const c=cant[p.id]; if(!c) continue; a+=(c.mo||0)*p.precio_mo; b+=(c.mm||0)*p.precio_mo_mat; } return {a,b}; }
+function pintarTot(){ const t=totales(); document.getElementById('tots').innerHTML = `<div><small>Mano de obra</small><b>${eur(t.a)}</b></div><div><small>Mano de obra + material</small><b>${eur(t.b)}</b></div><div><small>Total</small><b>${eur(t.a+t.b)}</b></div>`; }
+function pintarMed(){
+  const m = datos.mediciones, bloq = m.estado === 'validado';
+  if (!Object.keys(cant).length) m.lineas.forEach(l => cant[l.preciario_id] = {mo:l.cant_mo, mm:l.cant_mo_mat});
+  const n = s => String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+  const lista = datos.partidas.filter(p => (!soloCon || cant[p.id]) && (!filtro || n(p.descripcion+' '+p.codigo).includes(n(filtro))));
+  const v = x => x ? String(x).replace('.',',') : '';
+  const caja = document.getElementById('med');
+  caja.innerHTML = `
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><h2 style="margin:0">Lo que has hecho · mediciones</h2><span class="est est-${m.estado}">${ESTADO[m.estado]}</span></div>
+    <div class="sub" style="margin-bottom:12px">${bloq ? 'Elecnor ya ha revisado y validado estas cantidades. Si hay que corregir algo, contacta con Elecnor.' : 'Cuando termines el trabajo, pon la cantidad de cada partida que has hecho. Usa la columna de <b>mano de obra</b> si el material lo pone Elecnor, o la de <b>mano de obra + material</b> si lo pones tú. Puedes guardar y seguir más tarde.'}</div>
+    ${aviso2 ? `<div class="msg ${aviso2[0]}">${esc(aviso2[1])}</div>` : ''}
+    <div class="med-top"><input type="search" id="bus" placeholder="Buscar partida (cable, rack, latiguillo…)" value="${esc(filtro)}"><label class="chk"><input type="checkbox" id="solo" ${soloCon?'checked':''}> Ver solo las rellenadas</label></div>
+    <div class="cab"><span>Partida</span><span>Mano de obra</span><span>MO + material</span><span>Importe</span></div>
+    <div id="filas">${lista.map(p => { const c = cant[p.id]||{}; return `<div class="fila ${cant[p.id]?'con':''}" data-id="${p.id}">
+      <div class="d"><b>${esc(p.descripcion)}</b><small>${esc(p.codigo||'')} · ${esc(p.ud)} · MO ${eur(p.precio_mo)} · MO+mat ${eur(p.precio_mo_mat)}</small></div>
+      <label><small>Mano de obra (${esc(p.ud)})</small><input inputmode="decimal" data-k="mo" value="${v(c.mo)}" ${bloq?'disabled':''} aria-label="Cantidad mano de obra ${esc(p.descripcion)}"></label>
+      <label><small>MO + material (${esc(p.ud)})</small><input inputmode="decimal" data-k="mm" value="${v(c.mm)}" ${bloq?'disabled':''} aria-label="Cantidad mano de obra y material ${esc(p.descripcion)}"></label>
+      <div class="imp">${eur((c.mo||0)*p.precio_mo + (c.mm||0)*p.precio_mo_mat)}</div></div>`; }).join('') || '<div class="sub" style="padding:12px 0">No hay partidas que coincidan.</div>'}</div>
+    <div class="tot" id="tots"></div>
+    <h2>Observaciones</h2>
+    <textarea id="nota" ${bloq?'disabled':''} placeholder="Algo que Elecnor deba saber (opcional)">${esc(m.nota||'')}</textarea>
+    ${bloq ? '' : `<div class="acc"><button class="btn sec" id="gBorr">Guardar sin enviar</button><button class="btn nar" id="gEnv">${m.estado==='enviado'?'Volver a enviar a Elecnor':'Enviar a Elecnor'}</button></div>`}`;
+  pintarTot();
+  const bus = document.getElementById('bus');
+  bus.oninput = () => { filtro = bus.value; const pos = bus.selectionStart; aviso2=null; pintarMed(); const b=document.getElementById('bus'); b.focus(); b.setSelectionRange(pos,pos); };
+  document.getElementById('solo').onchange = e => { soloCon = e.target.checked; pintarMed(); };
+  document.querySelectorAll('#filas input').forEach(i => i.oninput = () => {
+    const f = i.closest('.fila'), id = f.dataset.id, x = i.value.trim().replace(',','.');
+    const val = x === '' ? 0 : Number(x); i.style.borderColor = (x!=='' && !(val>=0)) ? 'var(--alta)' : '';
+    const c = cant[id] || {mo:0, mm:0}; c[i.dataset.k] = val>=0 ? val : 0;
+    if (!c.mo && !c.mm) delete cant[id]; else cant[id] = c;
+    const p = datos.partidas.find(p => String(p.id)===id); f.querySelector('.imp').textContent = eur((c.mo||0)*p.precio_mo + (c.mm||0)*p.precio_mo_mat); f.classList.toggle('con', !!cant[id]); pintarTot();
+  });
+  const g = async enviar => {
+    const malos = [...document.querySelectorAll('#filas input')].filter(i => i.value.trim() && !(Number(i.value.trim().replace(',','.'))>=0));
+    if (malos.length) { aviso2=['err','Hay cantidades que no son números. Corrígelas antes de guardar.']; return pintarMed(); }
+    if (enviar && !Object.keys(cant).length) { aviso2=['err','Rellena al menos una partida antes de enviar.']; return pintarMed(); }
+    document.querySelectorAll('.acc button').forEach(b => b.disabled = true);
+    const lineas = Object.entries(cant).map(([id,c]) => ({preciario_id:Number(id), cant_mo:c.mo||0, cant_mo_mat:c.mm||0}));
+    try {
+      const r = await fetch(FUNC, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({token, accion:'mediciones', lineas, nota:document.getElementById('nota').value, enviar})});
+      const d = await r.json().catch(()=>({}));
+      if (!r.ok) aviso2 = ['err', d.error || 'No se ha podido guardar.'];
+      else { datos.mediciones = d.mediciones; aviso2 = enviar ? ['ok','¡Enviado! Elecnor revisará las cantidades.'] : ['info','Guardado. Aún no se ha enviado a Elecnor.']; }
+    } catch(e){ aviso2 = ['err','Sin conexión. No se ha guardado; vuelve a intentarlo.']; }
+    pintarMed(); document.getElementById('med').scrollIntoView({behavior:'smooth'});
+  };
+  if (!bloq){ document.getElementById('gBorr').onclick = () => g(false); document.getElementById('gEnv').onclick = () => g(true); }
 }
 cargar();
 </script>

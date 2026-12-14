@@ -92,7 +92,7 @@ textarea{min-height:110px;resize:vertical}
 .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .b-ALTA{background:var(--alta-bg);color:var(--alta)}.b-MEDIA{background:var(--media-bg);color:var(--media)}.b-BAJA{background:var(--baja-bg);color:var(--baja)}
 .b-Pendiente{background:var(--pend-bg);color:var(--pend)}.b-En{background:var(--curso-bg);color:var(--curso)}.b-Finalizado{background:var(--fin-bg);color:var(--fin)}
-.b-env{background:var(--fin-bg);color:var(--fin)}.b-noenv{background:var(--baja-bg);color:var(--baja)}
+.b-env{background:var(--fin-bg);color:var(--fin)}.b-pend{background:var(--media-bg);color:var(--media)}.b-noenv{background:var(--baja-bg);color:var(--baja)}
 .empty{text-align:center;color:var(--muted);padding:60px 20px;background:#fff;border-radius:var(--r);box-shadow:var(--shadow)}
 
 /* Detail */
@@ -219,6 +219,7 @@ const eur = n => n==null ? '—' : Number(n).toLocaleString('es-ES',{style:'curr
 const ESTADOS = ['Pendiente','En curso','Finalizado'];
 const URG = {ALTA:'Alta · sin alternativa',MEDIA:'Media · degradado con alternativa',BAJA:'Baja · consulta / petición'};
 const ico = {
+  venta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6M9 11h2M9 19h6"/></svg>',
   tickets:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z"/><path d="M14 5v14" stroke-dasharray="2 2"/></svg>',
   panel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   empresas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 21V7l7-4v18M10 21h11V11l-11-4M7 9v.01M7 13v.01M7 17v.01M14 13h3M14 17h3"/></svg>',
@@ -306,16 +307,16 @@ sb.auth.onAuthStateChange(async (ev, session) => {
 
 /* ---------- Navigation ---------- */
 const SECCIONES = [
-  ['tickets','Tickets'],['panel','Panel KPI'],['rentabilidad','Rentabilidad','admin'],['jira','Importar de Jira','admin'],null,['empresas','Empresas'],['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario'],
+  ['tickets','Tickets'],['panel','Panel KPI'],['venta','Venta a GVA','admin'],['rentabilidad','Rentabilidad','admin'],['jira','Importar de Jira','admin'],null,['empresas','Empresas'],['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario'],
 ];
 function pintarNav(){
   const items = SECCIONES.filter(i=>!i||i[2]!=='admin'||esAdmin());
   $('#nav').innerHTML = items.map(i => i ? `<button data-v="${i[0]}" class="${vista===i[0]?'on':''}">${ico[i[0]]}${i[1]}</button>` : '<div class="sep"></div>').join('');
-  $('#tabbar').innerHTML = [['tickets','Tickets'],['panel','Panel'],['empresas','Empresas'],['mas','Más']].map(i => `<button data-v="${i[0]}" class="${vista===i[0]||(i[0]==='mas'&&['tecnicos','sedes','preciario','rentabilidad','jira'].includes(vista))?'on':''}">${i[0]==='mas'?ico.preciario:ico[i[0]]}${i[1]}</button>`).join('');
+  $('#tabbar').innerHTML = [['tickets','Tickets'],['panel','Panel'],['empresas','Empresas'],['mas','Más']].map(i => `<button data-v="${i[0]}" class="${vista===i[0]||(i[0]==='mas'&&['tecnicos','sedes','preciario','rentabilidad','jira','venta'].includes(vista))?'on':''}">${i[0]==='mas'?ico.preciario:ico[i[0]]}${i[1]}</button>`).join('');
   document.querySelectorAll('#nav button,#tabbar button').forEach(b => b.onclick = () => b.dataset.v==='mas' ? menuMas() : ir(b.dataset.v));
 }
 function menuMas(){
-  const ops=[['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario']]; if(esAdmin()) ops.unshift(['rentabilidad','Rentabilidad'],['jira','Importar de Jira']);
+  const ops=[['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario']]; if(esAdmin()) ops.unshift(['venta','Venta a GVA'],['rentabilidad','Rentabilidad'],['jira','Importar de Jira']);
   modal(`<h3>Más secciones</h3><div class="bars" style="margin-top:12px">${ops.map(o=>`<button class="btn ghost" data-v="${o[0]}" style="justify-content:flex-start">${ico[o[0]]} ${o[1]}</button>`).join('')}</div>`, null);
   document.querySelectorAll('.modal [data-v]').forEach(b=>b.onclick=()=>{cerrarModal();ir(b.dataset.v)});
 }
@@ -405,10 +406,11 @@ async function vTicket(id){
     <div><small>Envío</small>${t.estado_envio==='Enviado'?`<span class="badge b-env">Enviado ${fmtFH(t.enviado_en)}</span>`:'<span class="badge b-noenv">Pendiente</span>'}</div>
     <div><small>Archivo de origen</small>${esc(t.archivo_origen||'—')}</div>
   </div></div>
+  ${esAdmin()?`<div class="panel" id="ventaPanel"><h3>Venta a la GVA · lo que facturas</h3><div id="ventaGva"><div class="sub">Cargando…</div></div></div>`:''}
   ${esAdmin()?`<div class="panel"><h3>Enviado a subcontratas</h3><div id="enlaces"><div class="sub">Cargando…</div></div></div>`:''}
   <div class="panel"><h3>Trabajos a realizar</h3><div class="pre">${esc(t.trabajos||'—')}</div></div>
   <div class="panel"><h3>Notas / proceso de los trabajos</h3><div class="pre">${esc(t.descripcion||'—')}</div></div>
-  <div class="panel"><h3>Partidas instaladas</h3><div id="partidas"><div class="sub">Cargando…</div></div></div>
+  <div class="panel"><h3>Mediciones · lo que ha hecho la subcontrata</h3><div id="partidas"><div class="sub">Cargando…</div></div></div>
   <div class="panel"><div class="row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="margin:0">Fotografías (${fotos.length})</h3>
     <label class="btn ghost sm" style="margin:0;text-transform:none;letter-spacing:0;color:var(--navy)">${ico.cam.replace('<svg','<svg width="16" height="16"')} Añadir fotos<input type="file" accept="image/*" multiple capture="environment" id="subir" hidden></label></div>
     <div class="photos" id="fotos">${fotos.length?'':'<div class="sub">Sin fotos todavía.</div>'}</div></div>
@@ -474,7 +476,7 @@ function enviar(t, emps){
   const conCorreo = (emps||[]).filter(e => e.correo);
   const actual = conCorreo.findIndex(e => e.nombre === t.empresa);
   modal(`<h3>Enviar ${esc(t.codigo)} a una subcontrata</h3>
-    <p class="sub">El correo sale <b>desde tu cuenta</b> (${esc(perfil?.correo||'')}) con un enlace privado y todos los archivos del ticket adjuntos. Con ese enlace solo podrá ver <b>este ticket</b>: datos, trabajos a realizar, fotos y plano. No ve precios, notas internas ni otros tickets.</p>
+    <p class="sub">El correo sale <b>desde tu cuenta</b> (${esc(perfil?.correo||'')}) con un enlace privado y todos los archivos del ticket adjuntos. Con ese enlace solo podrá ver <b>este ticket</b>: datos, trabajos a realizar, fotos y plano. Además, ahí rellena las <b>mediciones</b> de lo que haya hecho (con sus precios de subcontrata). No ve la venta a la GVA, notas internas ni otros tickets.</p>
     <label>Subcontrata</label>
     <select id="eEmp"><option value="">— Otra (escribe el correo) —</option>${conCorreo.map((e,i)=>`<option value="${i}" ${i===actual?'selected':''}>${esc(e.nombre)}</option>`).join('')}</select>
     <label>Correo</label><input id="ePara" type="text" placeholder="correo@subcontrata.com" value="${esc(actual>=0?conCorreo[actual].correo:'')}">
@@ -618,7 +620,7 @@ async function vPanel(){
   const precios = await datosPrecios();
   if (precios) {
     ps = (await sb.from('ticket_partidas').select('*')).data || [];
-    const tot = sumar((ps||[]).map(p=>{ const t=tks.find(x=>x.id===p.ticket_id); return calcLinea(p.cantidad, precios[p.preciario_id], t?.modalidad, cache.gastos); }));
+    const tot = sumar((ps||[]).map(p=>{ const t=tks.find(x=>x.id===p.ticket_id); return calcP(p, precios[p.preciario_id], cache.gastos); }));
     econ = `<div class="kpi"><small>Me paga la GVA</small><div class="v" style="font-size:24px">${eur(tot.venta)}</div></div>
       <div class="kpi"><small>Pago a contratas</small><div class="v" style="font-size:24px">${eur(tot.contrata)}</div></div>
       <div class="kpi"><small>Beneficio · ${pct(tot.margen)}</small><div class="v" style="font-size:24px;color:${colM(tot.margen)}">${eur(tot.beneficio)}</div></div>`;
@@ -693,9 +695,9 @@ async function pintarGraficosPanel(tks, ps, precios){
   if (precios && document.getElementById('gDinero')) {
     const porMes = {};
     tks.forEach(t => { const ls = ps.filter(p => p.ticket_id === t.id); if (!ls.length || !t.fecha_registro) return;
-      const m = t.fecha_registro.slice(0,7); (porMes[m] = porMes[m] || []).push(...ls.map(p => calcLinea(p.cantidad, precios[p.preciario_id], t.modalidad, cache.gastos))); });
+      const m = t.fecha_registro.slice(0,7); (porMes[m] = porMes[m] || []).push(...ls.map(p => calcP(p, precios[p.preciario_id], cache.gastos))); });
     const meses = Object.keys(porMes).sort().slice(-12), tot = meses.map(m => sumar(porMes[m]));
-    if (!meses.length) { document.getElementById('gDinero').parentElement.innerHTML = '<div class="sub">Todavía no hay tickets con partidas. Añádelas en cada ticket, en «Partidas instaladas».</div>'; return; }
+    if (!meses.length) { document.getElementById('gDinero').parentElement.innerHTML = '<div class="sub">Todavía no hay tickets con partidas. Se rellenan en cada ticket, en «Mediciones».</div>'; return; }
     const r2 = v => Math.round(v * 100) / 100;
     dibujarGrafico(Chart, 'gDinero', { euros: true, labels: meses.map(m => new Date(m + '-01T00:00').toLocaleDateString('es-ES', { month:'short', year:'2-digit' })),
       series: [{ nombre: 'Me paga la GVA', datos: tot.map(x => r2(x.venta)) }, { nombre: 'Pago a contratas', datos: tot.map(x => r2(x.contrata)) }, { nombre: 'Beneficio', datos: tot.map(x => r2(x.beneficio)) }] });
@@ -760,43 +762,104 @@ function calcLinea(q, pr, modalidad, g){
   const beneficio = venta - material - contrata - gastos;
   return {venta, material, contrata, gastos, beneficio, margen: venta>0 ? beneficio/venta : 0};
 }
+// Cada medición puede llevar cantidad en "solo mano de obra" y en "mano de obra + material".
+function calcP(p, pr, g){ return sumar([calcLinea(p.cant_mo, pr, 'MO', g), calcLinea(p.cant_mo_mat, pr, 'MO+MAT', g)]); }
+function modDe(t, ls){ const a=ls.some(p=>Number(p.cant_mo)>0), b=ls.some(p=>Number(p.cant_mo_mat)>0); return a&&b ? 'MIX' : a ? 'MO' : b ? 'MO+MAT' : (t.modalidad==='MO'?'MO':'MO+MAT'); }
+// Venta a la GVA, igual que el Excel GESTIC: cantidad × Oferta Elecnor, +13 % costes indirectos, +6 % beneficio industrial, IVA 21 %.
+const CI=0.13, BI=0.06, IVA=0.21, r2 = v => Math.round((Number(v)||0)*100)/100;
+function ventaGVA(ls, precios){ const sub = ls.reduce((s,p)=>s+Number(p.cantidad||0)*Number(precios?.[p.preciario_id]?.oferta||0),0);
+  const sin = r2(sub*(1+CI+BI)), iva = r2(sin*IVA); return {sub, ci:sub*CI, bi:sub*BI, sin, iva, con:r2(sin+iva)}; }
+const MED = {borrador:['Sin enviar','b-noenv'], enviado:['Enviado · pendiente de validar','b-pend'], validado:['Validado','b-env']};
+const bMed = e => { const [t,c] = MED[e||'borrador']; return `<span class="badge ${c}">${t}</span>`; };
 function sumar(ls){ const t={venta:0,material:0,contrata:0,gastos:0,beneficio:0}; ls.forEach(l=>{for(const k in t) t[k]+=l[k]}); t.margen=t.venta>0?t.beneficio/t.venta:0; return t; }
 const pct = x => (x*100).toLocaleString('es-ES',{maximumFractionDigits:1})+' %';
 const colM = m => m<0 ? 'var(--alta)' : m<0.10 ? 'var(--media)' : 'var(--fin)';
 
-/* ---------- Partidas por ticket ---------- */
+/* ---------- Mediciones por ticket (lo que ha hecho la subcontrata) ---------- */
 async function pintarPartidas(t, puede){
-  const [pre, {data:ps}, precios] = await Promise.all([cache.preciario || cargar('preciario','item'), sb.from('ticket_partidas').select('*').eq('ticket_id',t.id).order('id'), datosPrecios()]);
+  const [pre, {data:ps}, precios, {data:med}] = await Promise.all([cache.preciario || cargar('preciario','item'),
+    sb.from('ticket_partidas').select('*').eq('ticket_id',t.id), datosPrecios(), sb.from('ticket_mediciones').select('*').eq('ticket_id',t.id).maybeSingle()]);
+  cache.preciario = pre;
   const porId = Object.fromEntries(pre.map(p=>[p.id,p]));
-  const adm = !!precios, g = cache.gastos;
-  const lineas = ps.map(p=>({p, x:porId[p.preciario_id]||{}, c: adm ? calcLinea(p.cantidad, precios[p.preciario_id], t.modalidad, g) : null}));
+  const adm = !!precios, g = cache.gastos, estado = med?.estado || 'borrador', bloq = estado==='validado';
+  const editable = puede && !bloq;
+  ps.sort((a,b)=>(porId[a.preciario_id]?.item??999)-(porId[b.preciario_id]?.item??999));
+  const lineas = ps.map(p=>({p, x:porId[p.preciario_id]||{}, c: adm ? calcP(p, precios[p.preciario_id], g) : null}));
   const tot = adm ? sumar(lineas.map(l=>l.c)) : null;
+  const q = v => Number(v) ? String(Number(v)).replace('.',',') : '';
+  const inp = (p,k) => editable ? `<input type="text" inputmode="decimal" value="${q(p[k])}" data-q="${p.id}" data-k="${k}" aria-label="Cantidad">` : (q(p[k])||'—');
+  const info = estado==='validado' ? `Validado${med.validado_por?' por '+esc(med.validado_por):''} el ${fmtFH(med.validado_en)}.`
+    : estado==='enviado' ? `${esc(med.enviado_por||'La subcontrata')} lo envió el ${fmtFH(med.enviado_en)}. Revísalo y valídalo para que cuente en la venta a la GVA.`
+    : ps.length ? 'La subcontrata aún no lo ha enviado.' : 'La subcontrata lo rellena desde el enlace privado que le mandas con «Enviar a subcontrata».';
   $('#partidas').innerHTML = `
-    ${adm?`<div class="filters" style="margin-top:0"><span class="sub">La contrata pone:</span><div class="tabs" id="modal"><button data-m="MO+MAT" class="${t.modalidad!=='MO'?'on':''}">Mano de obra + material</button><button data-m="MO" class="${t.modalidad==='MO'?'on':''}">Solo mano de obra</button></div></div>`:''}
-    ${ps.length?`<div style="overflow-x:auto"><table class="partidas"><thead><tr><th>Partida</th><th>Ud.</th><th>Cantidad</th>${adm?'<th style="text-align:right">Pago contrata</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Beneficio</th><th style="text-align:right">Margen</th>':''}${puede?'<th></th>':''}</tr></thead><tbody>
-    ${lineas.map(({p,x,c})=>`<tr><td>${esc(x.descripcion)}<div class="cat">${esc(x.categoria||'')}</div></td><td>${esc(x.ud||'')}</td>
-      <td>${puede?`<input type="number" min="0" step="0.01" value="${p.cantidad}" data-q="${p.id}">`:p.cantidad}</td>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">${bMed(estado)}<span class="sub" style="flex:1;min-width:200px">${info}</span>
+      ${esAdmin() ? (bloq ? `<button class="btn ghost sm" id="mReabrir">Reabrir para corregir</button>` : ps.length ? `<button class="btn sm" id="mValidar">Validar mediciones</button>` : '') : ''}</div>
+    ${med?.nota ? `<div class="pre" style="margin-bottom:12px"><b>Observaciones de la subcontrata:</b> ${esc(med.nota)}</div>` : ''}
+    ${ps.length?`<div style="overflow-x:auto"><table class="partidas"><thead><tr><th>Partida</th><th>Ud.</th><th style="text-align:right">Solo mano de obra</th><th style="text-align:right">MO + material</th>${adm?'<th style="text-align:right">Pago contrata</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Beneficio</th><th style="text-align:right">Margen</th>':''}${editable?'<th></th>':''}</tr></thead><tbody>
+    ${lineas.map(({p,x,c})=>`<tr><td>${esc(x.descripcion)}<div class="cat">${esc(x.codigo||'')}${x.codigo&&x.categoria?' · ':''}${esc(x.categoria||'')}</div></td><td>${esc(x.ud||'')}</td>
+      <td class="num">${inp(p,'cant_mo')}</td><td class="num">${inp(p,'cant_mo_mat')}</td>
       ${adm?`<td class="num">${eur(c.contrata)}</td><td class="num">${eur(c.venta)}</td><td class="num" style="color:${colM(c.margen)}">${eur(c.beneficio)}</td><td class="num" style="color:${colM(c.margen)}">${pct(c.margen)}</td>`:''}
-      ${puede?`<td><button class="btn danger sm" data-dp="${p.id}">Quitar</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="sub">Aún no hay partidas en este ticket.</div>'}
+      ${editable?`<td><button class="btn danger sm" data-dp="${p.id}">Quitar</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="sub">Aún no hay mediciones en este ticket.</div>'}
     ${adm&&ps.length?`<div class="kpis" style="margin:16px 0 0">
       <div class="kpi"><small>Me paga la GVA</small><div class="v" style="font-size:22px">${eur(tot.venta)}</div></div>
       <div class="kpi"><small>Pago a la contrata</small><div class="v" style="font-size:22px">${eur(tot.contrata)}</div></div>
-      ${t.modalidad==='MO'?`<div class="kpi"><small>Material (lo pongo yo)</small><div class="v" style="font-size:22px">${eur(tot.material)}</div></div>`:''}
+      ${tot.material?`<div class="kpi"><small>Material (lo pongo yo)</small><div class="v" style="font-size:22px">${eur(tot.material)}</div></div>`:''}
       <div class="kpi"><small>Gastos (${pct(g)})</small><div class="v" style="font-size:22px">${eur(tot.gastos)}</div></div>
       <div class="kpi"><small>Beneficio</small><div class="v" style="font-size:22px;color:${colM(tot.margen)}">${eur(tot.beneficio)}</div></div>
       <div class="kpi"><small>Margen</small><div class="v" style="font-size:22px;color:${colM(tot.margen)}">${pct(tot.margen)}</div></div></div>`:''}
-    ${puede?`<div class="filters" style="margin:16px 0 0"><input class="search" id="pNueva" list="dlPre" placeholder="Añadir partida instalada: escribe para buscar…"><input id="pCant" type="number" min="0" step="0.01" value="1" style="max-width:110px"><button class="btn" id="pAdd">${ico.mas} Añadir</button></div>
+    ${editable?`<div class="filters" style="margin:16px 0 0"><input class="search" id="pNueva" list="dlPre" placeholder="Añadir partida: escribe para buscar…"><input id="pCant" type="text" inputmode="decimal" value="1" style="max-width:90px" aria-label="Cantidad">
+      <select id="pMod" style="max-width:190px"><option value="cant_mo_mat">MO + material</option><option value="cant_mo">Solo mano de obra</option></select><button class="btn" id="pAdd">${ico.mas} Añadir</button></div>
       <datalist id="dlPre">${pre.map(p=>`<option value="${esc(p.descripcion)}">`).join('')}</datalist>`:''}`;
-  const repintar = () => pintarPartidas(t, puede);
-  if (adm) document.querySelectorAll('#modal button').forEach(b=>b.onclick=async()=>{ const {error}=await sb.from('tickets').update({modalidad:b.dataset.m}).eq('id',t.id); if(error) return toast(error.message); t.modalidad=b.dataset.m; repintar(); });
-  if (!puede) return;
+  const repintar = () => { pintarPartidas(t, puede); };
+  if ($('#ventaGva')) pintarVenta(t, pre, ps, precios, estado);
+  const ahora = () => new Date().toISOString();
+  if ($('#mValidar')) $('#mValidar').onclick = async () => {
+    const {error} = await sb.from('ticket_mediciones').upsert({ticket_id:t.id, estado:'validado', validado_en:ahora(), validado_por:perfil?.correo||null, actualizado_en:ahora()});
+    if (error) return toast(error.message); toast('Mediciones validadas. Ya cuentan en «Venta a GVA».'); repintar(); };
+  if ($('#mReabrir')) $('#mReabrir').onclick = async () => {
+    const {error} = await sb.from('ticket_mediciones').update({estado:'enviado', validado_en:null, validado_por:null, actualizado_en:ahora()}).eq('ticket_id',t.id);
+    if (error) return toast(error.message); toast('Reabierto: ya se puede corregir (tú o la subcontrata).'); repintar(); };
+  if (!editable) return;
+  const num = v => { const x = String(v).trim().replace(',','.'); if (x==='') return 0; const n = Number(x); return n>=0 ? n : NaN; };
   $('#pAdd').onclick = async () => {
     const p = pre.find(x=>x.descripcion===$('#pNueva').value); if(!p) return toast('Elige una partida de la lista');
-    const {error} = await sb.from('ticket_partidas').insert({ticket_id:t.id, preciario_id:p.id, cantidad:Number($('#pCant').value)||1});
+    const n = num($('#pCant').value); if (!(n>0)) return toast('Pon una cantidad mayor que 0');
+    const k = $('#pMod').value, ya = ps.find(x=>x.preciario_id===p.id);
+    const {error} = ya ? await sb.from('ticket_partidas').update({[k]: Number(ya[k]||0)+n}).eq('id',ya.id)
+                       : await sb.from('ticket_partidas').insert({ticket_id:t.id, preciario_id:p.id, cant_mo:0, cant_mo_mat:0, [k]:n});
     if (error) return toast(error.message); repintar();
   };
-  document.querySelectorAll('[data-q]').forEach(i=>i.onchange=async()=>{ await sb.from('ticket_partidas').update({cantidad:Number(i.value)||0}).eq('id',i.dataset.q); repintar(); });
+  document.querySelectorAll('[data-q]').forEach(i=>i.onchange=async()=>{
+    const n = num(i.value); if (isNaN(n)) { toast('Cantidad no válida'); return repintar(); }
+    const {error} = await sb.from('ticket_partidas').update({[i.dataset.k]:n}).eq('id',i.dataset.q); if (error) toast(error.message); repintar(); });
   document.querySelectorAll('[data-dp]').forEach(b=>b.onclick=async()=>{ await sb.from('ticket_partidas').delete().eq('id',b.dataset.dp); repintar(); });
+}
+
+/* ---------- Venta a la GVA de un ticket (solo admin) ---------- */
+function pintarVenta(t, pre, ps, precios, estado){
+  if (!precios) return;
+  const porId = Object.fromEntries(pre.map(p=>[p.id,p]));
+  const v = ventaGVA(ps, precios);
+  const filas = ps.filter(p=>Number(p.cantidad)>0).map(p=>({x:porId[p.preciario_id]||{}, q:Number(p.cantidad), o:Number(precios[p.preciario_id]?.oferta||0)}));
+  $('#ventaGva').innerHTML = `
+    ${estado!=='validado'&&ps.length?`<div class="pre" style="margin-bottom:12px;background:var(--media-bg);color:#8a5200">Borrador: las mediciones aún no están validadas, así que este ticket todavía no aparece en «Venta a GVA».</div>`:''}
+    <div class="filters" style="margin-top:0"><label class="sub" for="codu" style="margin:0">CODU</label><input id="codu" value="${esc(t.codu||'')}" placeholder="Ej. JOV12" style="max-width:140px;text-transform:uppercase">
+      <span class="sub">Sale solo del ticket si pone «CODU: …»; si no, escríbelo.</span></div>
+    ${filas.length?`<div style="overflow-x:auto"><table class="partidas"><thead><tr><th>Código</th><th>Partida</th><th>Ud.</th><th style="text-align:right">Cantidad</th><th style="text-align:right">Oferta Elecnor</th><th style="text-align:right">Subtotal</th></tr></thead><tbody>
+      ${filas.map(f=>`<tr><td>${esc(f.x.codigo||'')}</td><td>${esc(f.x.descripcion||'')}</td><td>${esc(f.x.ud||'')}</td><td class="num">${f.q.toLocaleString('es-ES')}</td><td class="num">${eur(f.o)}</td><td class="num">${eur(f.q*f.o)}</td></tr>`).join('')}
+      </tbody><tfoot>
+      <tr><td colspan="5" class="num">Subtotal</td><td class="num"><b>${eur(v.sub)}</b></td></tr>
+      <tr><td colspan="5" class="num sub">Costes indirectos 13 %</td><td class="num">${eur(v.ci)}</td></tr>
+      <tr><td colspan="5" class="num sub">Beneficio industrial 6 %</td><td class="num">${eur(v.bi)}</td></tr>
+      <tr><td colspan="5" class="num"><b>Total sin IVA</b></td><td class="num"><b>${eur(v.sin)}</b></td></tr>
+      <tr><td colspan="5" class="num sub">IVA 21 %</td><td class="num">${eur(v.iva)}</td></tr>
+      <tr><td colspan="5" class="num"><b>Total con IVA</b></td><td class="num"><b>${eur(v.con)}</b></td></tr></tfoot></table></div>`
+      :'<div class="sub">Sin mediciones todavía: la venta se rellena sola con lo que ponga la subcontrata.</div>'}
+    <div class="actions" style="margin-top:14px;flex-wrap:wrap"><button class="btn ghost sm" id="xVenta" ${filas.length?'':'disabled'}>Descargar Excel de venta</button><button class="btn ghost sm" id="xSub" ${filas.length?'':'disabled'}>Descargar Excel de la subcontrata</button></div>`;
+  $('#codu').onchange = async e => { const c = e.target.value.trim().toUpperCase() || null;
+    const {error} = await sb.from('tickets').update({codu:c}).eq('id',t.id); if (error) return toast(error.message); t.codu=c; e.target.value=c||''; toast('CODU guardado'); };
+  $('#xVenta').onclick = () => descargarExcel('venta', [t], pre, ps, precios);
+  $('#xSub').onclick = () => descargarExcel('sub', [t], pre, ps, precios);
 }
 
 /* ---------- Preciario ---------- */
@@ -808,10 +871,10 @@ async function vPreciario(){
   $('#main').innerHTML = `<div class="top"><div><h2>Preciario</h2><div class="sub">${filas.length} partidas${adm?' · pago a contrata (PDF Castellón y GVA 26/27), venta GVA y material (Excel)':''}</div></div>${adm?`<button class="btn accent" id="nuevo">${ico.mas} Añadir</button>`:''}</div>
    <div class="filters"><input class="search" id="q" placeholder="Buscar partida…"><select id="cat"><option value="">Todas las categorías</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div><div id="tabla" style="overflow-x:auto"></div>`;
   const pintar = () => {
-    const f = filas.filter(r => (!cat||r.categoria===cat) && (!q || r.descripcion.toLowerCase().includes(q)));
+    const f = filas.filter(r => (!cat||r.categoria===cat) && (!q || (r.descripcion+' '+(r.codigo||'')).toLowerCase().includes(q)));
     $('#tabla').innerHTML = `<table><thead><tr><th>Nº</th><th>Partida</th><th>Ud.</th>${adm?'<th style="text-align:right">Contrata MO</th><th style="text-align:right">Contrata MO+Mat</th><th style="text-align:right">Material</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Margen MO+Mat</th><th style="text-align:right">Margen solo MO</th><th></th>':''}</tr></thead><tbody>${
       f.map(r=>{ const p=precios?.[r.id]; const a=adm?calcLinea(1,p,'MO+MAT',g):null, b=adm?calcLinea(1,p,'MO',g):null;
-        return `<tr><td>${r.item??''}</td><td>${esc(r.descripcion)}<div class="cat">${esc(r.categoria||'')}</div></td><td>${esc(r.ud||'')}</td>
+        return `<tr><td>${r.item??''}</td><td>${esc(r.descripcion)}<div class="cat">${esc(r.codigo||'')}${r.codigo&&r.categoria?' · ':''}${esc(r.categoria||'')}</div></td><td>${esc(r.ud||'')}</td>
         ${adm?`<td class="num">${eur(p?.precio_mo)}</td><td class="num">${eur(p?.precio_mo_mat)}</td><td class="num">${eur(p?.coste_material)}</td><td class="num"><b>${eur(p?.venta_gva)}</b></td>
         <td class="num" style="color:${colM(a.margen)}">${pct(a.margen)}</td><td class="num" style="color:${colM(b.margen)}">${pct(b.margen)}</td>
         <td><div class="actions"><button class="btn ghost sm" data-ed="${r.id}">Editar</button></div></td>`:''}</tr>`}).join('') || '<tr><td colspan="10" class="sub">Sin resultados</td></tr>'}</tbody></table>`;
@@ -822,16 +885,16 @@ async function vPreciario(){
   if (adm) $('#nuevo').onclick = () => form(null);
   function form(r){
     const p = r ? precios[r.id]||{} : {};
-    const C=[['item','Nº','number',r],['descripcion','Partida','',r],['ud','Unidad','',r],['categoria','Categoría','',r],
+    const C=[['item','Nº','number',r],['codigo','Código (GESTIC)','',r],['descripcion','Partida','',r],['ud','Unidad','',r],['categoria','Categoría','',r],
       ['precio_mo','Pago contrata · solo mano de obra (€)','number',p],['precio_mo_mat','Pago contrata · mano de obra + material (€)','number',p],
-      ['coste_material','Coste del material (€)','number',p],['venta_gva','Me paga la GVA (€)','number',p]];
+      ['coste_material','Coste del material (€)','number',p],['oferta','Oferta Elecnor a la GVA, sin el 13 % + 6 % (€)','number',p],['cantidad_oferta','Total ofertado (cantidad)','number',p]];
     modal(`<h3>${r?'Editar':'Añadir'} partida</h3>${C.map(([k,l,t,o])=>`<label>${l}</label><input id="c_${k}" type="${t||'text'}" step="0.01" value="${esc(o?.[k]??'')}">`).join('')}`,
       async () => { const v=k=>{const x=$('#c_'+k).value.trim();return x===''?null:x};
-        const d={item:v('item')&&Number(v('item')),descripcion:v('descripcion'),ud:v('ud'),categoria:v('categoria')};
+        const d={item:v('item')&&Number(v('item')),codigo:v('codigo'),descripcion:v('descripcion'),ud:v('ud'),categoria:v('categoria')};
         if(!d.descripcion){toast('La partida necesita nombre');return false}
         const res = r ? await sb.from('preciario').update(d).eq('id',r.id).select().single() : await sb.from('preciario').insert(d).select().single();
         if (res.error){ toast(res.error.message); return false; }
-        const pr={preciario_id:res.data.id}; ['precio_mo','precio_mo_mat','coste_material','venta_gva'].forEach(k=>pr[k]=v(k)===null?null:Number(v(k)));
+        const pr={preciario_id:res.data.id}; ['precio_mo','precio_mo_mat','coste_material','oferta','cantidad_oferta'].forEach(k=>pr[k]=v(k)===null?null:Number(v(k))); pr.venta_gva = pr.oferta==null ? null : r2(pr.oferta*(1+CI+BI));
         const r2 = await sb.from('preciario_precios').upsert(pr); if (r2.error){ toast(r2.error.message); return false; }
         cache.preciario=null; cache.precios=null; toast('Guardado'); vPreciario(); }, 'Guardar');
   }
@@ -839,7 +902,7 @@ async function vPreciario(){
 }
 
 /* ---------- Rentabilidad (admin) ---------- */
-const bMod = k => k==='MO' ? '<span class="badge" style="background:#fff3e0;color:#e65100">Solo mano de obra</span>' : '<span class="badge" style="background:#e3f2fd;color:#0d47a1">MO + material</span>';
+const bMod = k => k==='MO' ? '<span class="badge" style="background:#fff3e0;color:#e65100">Solo mano de obra</span>' : k==='MIX' ? '<span class="badge" style="background:#f1ebfb;color:#6a3fb5">Mixto</span>' : '<span class="badge" style="background:#e3f2fd;color:#0d47a1">MO + material</span>';
 async function vRentabilidad(){
   const [tks, pre, {data:ps}, precios] = await Promise.all([cargar('tickets','fecha_registro'), cache.preciario||cargar('preciario','item'), sb.from('ticket_partidas').select('*'), datosPrecios()]);
   if (!precios) return ir('tickets');
@@ -851,18 +914,18 @@ async function vRentabilidad(){
    <div class="filters"><select id="fe"><option value="">Todos los estados</option>${ESTADOS.map(e=>`<option>${e}</option>`).join('')}</select>
      <select id="fc"><option value="">Todas las contratas</option>${emps.map(e=>`<option>${esc(e)}</option>`).join('')}</select>
      <select id="fm"><option value="">Todos los meses (de registro)</option>${meses.map(m=>`<option value="${m}">${new Date(m+'-01').toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</option>`).join('')}</select>
-     <select id="fmo"><option value="">MO + material y solo MO</option><option value="MO+MAT">Solo MO + material</option><option value="MO">Solo mano de obra</option></select>
+     <select id="fmo"><option value="">MO + material y solo MO</option><option value="MO+MAT">Solo MO + material</option><option value="MO">Solo mano de obra</option><option value="MIX">Mixto</option></select>
      ${selPeriodo('rff','', 'rffd','')}</div>
    <div class="sub" id="rInfo" style="margin:-4px 0 12px"></div>
    <div class="kpis" id="rk"></div><div class="panel" id="rmod"></div><div class="panel" id="rc"></div><div id="rt" style="overflow-x:auto"></div>`;
   const pintar = () => {
     const g = cache.gastos;
-    const rango = rangoCierre(fFin, fDia), modT = t => t.modalidad==='MO' ? 'MO' : 'MO+MAT';
+    const rango = rangoCierre(fFin, fDia), modT = t => modDe(t, ps.filter(p=>p.ticket_id===t.id));
     const filas = tks.filter(t=>(!fEst||t.estado===fEst)&&(!fEmp||t.empresa===fEmp)&&(!fMes||t.fecha_registro?.startsWith(fMes))&&(!fMod||modT(t)===fMod)&&enRango(t,rango))
-      .map(t=>({t, r: sumar(ps.filter(p=>p.ticket_id===t.id).map(p=>calcLinea(p.cantidad, precios[p.preciario_id], t.modalidad, g))), n: ps.filter(p=>p.ticket_id===t.id).length}));
+      .map(t=>({t, r: sumar(ps.filter(p=>p.ticket_id===t.id).map(p=>calcP(p, precios[p.preciario_id], g))), n: ps.filter(p=>p.ticket_id===t.id).length}));
     const con = filas.filter(f=>f.n), tot = sumar(con.map(f=>f.r));
     $('#rInfo').innerHTML = rango ? `Tickets finalizados · ${txtRango(rango)} · <b>${filas.length}</b>` : '';
-    const grupos = [['MO+MAT','MO + material','Pagas a la contrata el precio de mano de obra + material'],['MO','Solo mano de obra','Pagas solo la mano de obra; el material lo pones tú']];
+    const grupos = [['MO+MAT','MO + material','Pagas a la contrata el precio de mano de obra + material'],['MO','Solo mano de obra','Pagas solo la mano de obra; el material lo pones tú'],['MIX','Mixto','Unas partidas solo mano de obra y otras con material']];
     $('#rmod').innerHTML = `<h3>Por modalidad de precio</h3><table><thead><tr><th>Modalidad</th><th style="text-align:right">Tickets</th><th style="text-align:right">Con partidas</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Pago contrata</th><th style="text-align:right">Material propio</th><th style="text-align:right">Beneficio</th><th style="text-align:right">Margen</th></tr></thead><tbody>${
       grupos.map(([k,nom,ayuda])=>{ const fs=filas.filter(f=>modT(f.t)===k), cs=fs.filter(f=>f.n), s=sumar(cs.map(f=>f.r));
         return `<tr data-mod="${k}" style="cursor:pointer"><td>${bMod(k)}<div class="cat">${ayuda}</div></td><td class="num">${fs.length}</td><td class="num">${cs.length}</td><td class="num">${eur(s.venta)}</td><td class="num">${eur(s.contrata)}</td><td class="num">${eur(s.material)}</td><td class="num" style="color:${colM(s.margen)}">${eur(s.beneficio)}</td><td class="num" style="color:${colM(s.margen)}">${cs.length?pct(s.margen):'—'}</td></tr>`}).join('')}</tbody></table><div class="sub" style="margin-top:8px">Pulsa una fila para ver solo esos tickets.</div>`;
@@ -875,7 +938,7 @@ async function vRentabilidad(){
       <div class="kpi"><small>Margen</small><div class="v" style="font-size:24px;color:${colM(tot.margen)}">${pct(tot.margen)}</div></div>`;
     const porEmp = {}; con.forEach(f=>{const k=f.t.empresa||'Sin contrata'; (porEmp[k]=porEmp[k]||[]).push(f.r)});
     $('#rc').innerHTML = `<h3>Por contrata</h3>${Object.keys(porEmp).length?`<table><thead><tr><th>Contrata</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Pago contrata</th><th style="text-align:right">Beneficio</th><th style="text-align:right">Margen</th></tr></thead><tbody>${
-      Object.entries(porEmp).map(([k,v])=>{const s=sumar(v);return `<tr><td>${esc(k)}</td><td class="num">${eur(s.venta)}</td><td class="num">${eur(s.contrata)}</td><td class="num" style="color:${colM(s.margen)}">${eur(s.beneficio)}</td><td class="num" style="color:${colM(s.margen)}">${pct(s.margen)}</td></tr>`}).join('')}</tbody></table>`:'<div class="sub">Todavía no hay tickets con partidas. Añádelas en cada ticket, en «Partidas del preciario».</div>'}`;
+      Object.entries(porEmp).map(([k,v])=>{const s=sumar(v);return `<tr><td>${esc(k)}</td><td class="num">${eur(s.venta)}</td><td class="num">${eur(s.contrata)}</td><td class="num" style="color:${colM(s.margen)}">${eur(s.beneficio)}</td><td class="num" style="color:${colM(s.margen)}">${pct(s.margen)}</td></tr>`}).join('')}</tbody></table>`:'<div class="sub">Todavía no hay tickets con partidas. Se rellenan en cada ticket, en «Mediciones».</div>'}`;
     $('#rt').innerHTML = `<table><thead><tr><th>Ticket</th><th>Contrata</th><th>Cierre</th><th>Modalidad</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Pago contrata</th><th style="text-align:right">Beneficio</th><th style="text-align:right">Margen</th></tr></thead><tbody>${
       filas.map(({t,r,n})=>`<tr data-id="${t.id}" style="cursor:pointer"><td><b>${esc(t.codigo)}</b><div class="cat">${esc(t.sede||'')}</div></td><td>${esc(t.empresa||'—')}</td><td>${t.estado==='Finalizado'&&t.finalizado_en?fmtF(t.finalizado_en):'<span class="sub">'+esc(t.estado||'')+'</span>'}</td><td>${bMod(modT(t))}</td>
         ${n?`<td class="num">${eur(r.venta)}</td><td class="num">${eur(r.contrata)}</td><td class="num" style="color:${colM(r.margen)}">${eur(r.beneficio)}</td><td class="num" style="color:${colM(r.margen)}">${pct(r.margen)}</td>`:'<td colspan="4" class="sub" style="text-align:right">Sin partidas</td>'}</tr>`).join('')}</tbody></table>`;
@@ -888,6 +951,155 @@ async function vRentabilidad(){
   $('#gpct').onchange=async e=>{ const v=Number(e.target.value); if(!(v>=0&&v<100)) return toast('Porcentaje no válido');
     const {error}=await sb.from('ajustes').update({gastos_pct:v}).eq('id',1); if(error) return toast(error.message); cache.gastos=v/100; toast('Gastos actualizados'); pintar(); };
   pintar();
+}
+
+/* ---------- Venta a GVA (solo admin) ---------- */
+async function vVenta(){
+  const precios = await datosPrecios(); if (!precios) return ir('tickets');
+  const [tks, pre, {data:ps}, {data:meds}] = await Promise.all([cargar('tickets','fecha_registro'), cache.preciario||cargar('preciario','item'),
+    sb.from('ticket_partidas').select('*'), sb.from('ticket_mediciones').select('*')]);
+  cache.preciario = pre;
+  const medDe = Object.fromEntries((meds||[]).map(m=>[m.ticket_id,m]));
+  const lsDe = id => (ps||[]).filter(p=>p.ticket_id===id);
+  const todos = tks.filter(t=>lsDe(t.id).length).map(t=>({t, m:medDe[t.id]||{estado:'borrador'}, v:ventaGVA(lsDe(t.id), precios)}));
+  let fEst = 'validado', fMes = '', fEmp = '';
+  const meses = [...new Set(todos.filter(x=>x.m.validado_en).map(x=>x.m.validado_en.slice(0,7)))].sort().reverse();
+  const emps = [...new Set(todos.map(x=>x.t.empresa).filter(Boolean))].sort();
+  const n = e => todos.filter(x=>x.m.estado===e).length;
+  $('#main').innerHTML = `<div class="top"><div><h2>Venta a GVA</h2><div class="sub">Lo que facturas a la GVA, calculado con las mediciones de las subcontratas. Solo lo ven los administradores.</div></div>
+      <div class="actions"><button class="btn ghost" id="xRes">Descargar Excel</button></div></div>
+    <div class="filters"><div class="tabs" id="vEst">
+      <button data-e="validado">Para facturar · ${n('validado')}</button><button data-e="enviado">Pendientes de validar · ${n('enviado')}</button><button data-e="borrador">Sin enviar · ${n('borrador')}</button><button data-e="">Todos · ${todos.length}</button></div>
+      <select id="vMes"><option value="">Validados en cualquier mes</option>${meses.map(m=>`<option value="${m}">Validados en ${new Date(m+'-01T00:00').toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</option>`).join('')}</select>
+      <select id="vEmp"><option value="">Todas las subcontratas</option>${emps.map(e=>`<option>${esc(e)}</option>`).join('')}</select></div>
+    <div class="kpis" id="vk"></div><div id="vt" style="overflow-x:auto"></div>`;
+  let vis = [];
+  const pintar = () => {
+    vis = todos.filter(x=>(!fEst||x.m.estado===fEst)&&(!fMes||x.m.validado_en?.startsWith(fMes))&&(!fEmp||x.t.empresa===fEmp))
+      .sort((a,b)=>String(b.m.validado_en||b.m.enviado_en||b.t.fecha_registro).localeCompare(String(a.m.validado_en||a.m.enviado_en||a.t.fecha_registro)));
+    document.querySelectorAll('#vEst button').forEach(b=>b.classList.toggle('on', b.dataset.e===fEst));
+    const s = vis.reduce((a,x)=>({sin:a.sin+x.v.sin, iva:a.iva+x.v.iva, con:a.con+x.v.con}),{sin:0,iva:0,con:0});
+    $('#vk').innerHTML = `<div class="kpi"><small>Tickets</small><div class="v" style="font-size:24px">${vis.length}</div></div>
+      <div class="kpi"><small>Total sin IVA</small><div class="v" style="font-size:24px">${eur(s.sin)}</div></div>
+      <div class="kpi"><small>IVA 21 %</small><div class="v" style="font-size:24px">${eur(s.iva)}</div></div>
+      <div class="kpi"><small>Total con IVA</small><div class="v" style="font-size:24px">${eur(s.con)}</div></div>`;
+    $('#vt').innerHTML = vis.length ? `<table><thead><tr><th>Ticket</th><th>CODU</th><th>Subcontrata</th><th>Mediciones</th><th>Fecha</th><th style="text-align:right">Sin IVA</th><th style="text-align:right">Con IVA</th></tr></thead><tbody>${
+      vis.map(({t,m,v})=>`<tr data-id="${t.id}" style="cursor:pointer"><td><b>${esc(t.codigo)}</b><div class="cat">${esc(t.sede||'')}</div></td><td>${t.codu?esc(t.codu):'<span class="sub">Falta</span>'}</td><td>${esc(t.empresa||'—')}</td><td>${bMed(m.estado)}</td>
+        <td>${m.validado_en?fmtF(m.validado_en):m.enviado_en?fmtF(m.enviado_en):'—'}</td><td class="num">${eur(v.sin)}</td><td class="num"><b>${eur(v.con)}</b></td></tr>`).join('')}</tbody></table>`
+      : `<div class="panel sub">${fEst==='validado'?'No hay tickets validados con estos filtros. Valida las mediciones dentro de cada ticket.':'No hay tickets con estos filtros.'}</div>`;
+    document.querySelectorAll('#vt tr[data-id]').forEach(tr=>tr.onclick=()=>ir('ticket',tr.dataset.id));
+    $('#xRes').disabled = !vis.length;
+  };
+  document.querySelectorAll('#vEst button').forEach(b=>b.onclick=()=>{ fEst=b.dataset.e; pintar(); });
+  $('#vMes').onchange = e => { fMes=e.target.value; pintar(); };
+  $('#vEmp').onchange = e => { fEmp=e.target.value; pintar(); };
+  $('#xRes').onclick = () => descargarExcel('venta', vis.map(x=>x.t), pre, ps, precios, true);
+  pintar();
+}
+
+/* ---------- Excel con el mismo formato que las plantillas (GESTIC de venta y preciario de subcontrata) ---------- */
+let _xl = null;
+function cargarExcelJS(){
+  return _xl ||= new Promise((ok, ko) => { const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    s.onload = () => ok(window.ExcelJS); s.onerror = () => { _xl = null; ko(new Error('No se ha podido cargar el generador de Excel. Revisa la conexión.')); };
+    document.head.appendChild(s); });
+}
+const XL_EUR = '_-* #,##0.00\\ "€"_-;\\-* #,##0.00\\ "€"_-;_-* "-"??\\ "€"_-;_-@_-', XL_EUR2 = '#,##0.00\\ "€"';
+const XL_B = {style:'thin', color:{argb:'FF000000'}}, XL_BOX = {top:XL_B, left:XL_B, bottom:XL_B, right:XL_B};
+const XL_ROJO = {bold:true, size:10, color:{argb:'FFFF0000'}};
+function nombreHoja(wb, n){ let b = String(n||'Ticket').replace(/[\\\/\?\*\[\]:]/g,'-').slice(0,31), x = b, i = 2; while (wb.getWorksheet(x)) x = b.slice(0,28)+' '+(i++); return x; }
+
+function hojaVenta(wb, t, pre, ls, precios){
+  const ws = wb.addWorksheet(nombreHoja(wb, t.codigo), {views:[{state:'frozen', ySplit:2}]});
+  [9.6,6.4,42.7,7.5,12.7,12.4,14.5,11.5].forEach((w,i)=>ws.getColumn(i+1).width = w);
+  const q = Object.fromEntries(ls.map(p=>[p.preciario_id, Number(p.cantidad)||0]));
+  const f10 = {size:10, color:{argb:'FF000000'}};
+  ws.getCell('G1').value = 'CODU ' + (t.codu||''); ws.getCell('G1').font = XL_ROJO; ws.getCell('G1').alignment = {horizontal:'center'};
+  ['Código','Unidad','Descripción','Total','Oferta Elecnor','Importe',t.codigo,'Subtotal'].forEach((h,i)=>{ const c = ws.getRow(2).getCell(i+1);
+    c.value = h; c.font = i===6 ? XL_ROJO : {...f10, bold:true}; c.border = XL_BOX; c.alignment = {horizontal: i<3 ? 'left' : 'center', vertical:'middle', wrapText:true}; });
+  let r = 3, sF = 0, sH = 0;
+  for (const p of pre){
+    const pr = precios[p.id]||{}, D = Number(pr.cantidad_oferta)||0, E = Number(pr.oferta)||0, G = q[p.id]||0;
+    const row = ws.getRow(r);
+    row.getCell(1).value = p.codigo||''; row.getCell(2).value = p.ud||''; row.getCell(3).value = p.descripcion; row.getCell(4).value = D; row.getCell(5).value = E;
+    row.getCell(6).value = {formula:`D${r}*E${r}`, result:D*E}; sF += D*E;
+    if (G) { row.getCell(7).value = G; sH += E*G; }
+    row.getCell(8).value = {formula:`IF(G${r}="","",$E${r}*G${r})`, result: G ? E*G : ''};
+    for (let i=1;i<=8;i++){ const c=row.getCell(i); c.font = f10; c.border = XL_BOX; c.alignment = {horizontal: i<=3?'left': i===7?'center':'right'}; }
+    row.getCell(5).numFmt = row.getCell(6).numFmt = XL_EUR; row.getCell(8).numFmt = XL_EUR2;
+    r++;
+  }
+  const u = r-1, tot = (fila, txt, e, fF, fH, vF, vH, neg) => { const row = ws.getRow(fila);
+    ws.mergeCells(`C${fila}:D${fila}`); row.getCell(3).value = txt; row.getCell(3).font = {...f10, bold:!!neg}; row.getCell(3).alignment = {horizontal:'right'};
+    if (e!=null){ row.getCell(5).value = e; row.getCell(5).numFmt = '0%'; row.getCell(5).border = XL_BOX; row.getCell(5).font = f10; }
+    if (fF){ row.getCell(6).value = {formula:fF, result:vF}; row.getCell(6).numFmt = XL_EUR; row.getCell(6).border = XL_BOX; row.getCell(6).font = {...f10, bold:!!neg}; }
+    if (fH){ row.getCell(8).value = {formula:fH, result:vH}; row.getCell(8).numFmt = XL_EUR2; row.getCell(8).border = XL_BOX; row.getCell(8).font = {...f10, bold:!!neg}; } };
+  const a = r, sinF = sF*(1+CI+BI), sinH = r2(sH*(1+CI+BI)), ivaH = r2(sinH*IVA);
+  tot(a,   'SUBTOTAL ', null, `SUM(F3:F${u})`, `SUM(H3:H${u})`, sF, sH, true);
+  tot(a+1, 'Costes indirectos', CI, `F${a}*E${a+1}`, `H${a}*$E${a+1}`, sF*CI, sH*CI);
+  tot(a+2, 'Beneficio industrial', BI, `F${a}*E${a+2}`, `H${a}*$E${a+2}`, sF*BI, sH*BI);
+  tot(a+3, 'OFERTA TOTAL SIN IVA', null, `F${a}+F${a+1}+F${a+2}`, `ROUND(H${a}+H${a+1}+H${a+2},2)`, sinF, sinH, true);
+  tot(a+4, 'IVA', IVA, `F${a+3}*E${a+4}`, `ROUND(H${a+3}*$E${a+4},2)`, sinF*IVA, ivaH);
+  tot(a+5, 'OFERTA TOTAL CON IVA ', null, `F${a+3}+F${a+4}`, `H${a+3}+H${a+4}`, sinF*(1+IVA), sinH+ivaH, true);
+  return ws;
+}
+
+function hojaSub(wb, t, pre, ls, precios){
+  const ws = wb.addWorksheet(nombreHoja(wb, t.codigo), {views:[{state:'frozen', ySplit:2}]});
+  [56,17.1,18.3,11,13.6,18.1,18.3,11].forEach((w,i)=>ws.getColumn(i+1).width = w);
+  const m = Object.fromEntries(ls.map(p=>[p.preciario_id, p]));
+  const tx = {size:11, color:{argb:'FF1F2937'}};
+  ws.getCell('A1').value = t.empresa ? 'Subcontrata: ' + t.empresa : ''; ws.getCell('A1').font = {bold:true, size:11};
+  ['C1','G1'].forEach(k=>{ ws.getCell(k).value = 'CODU ' + (t.codu||''); ws.getCell(k).font = XL_ROJO; ws.getCell(k).alignment = {horizontal:'center'}; });
+  [['A','Descripción'],['B','Preciario MO'],['C',t.codigo],['D','IMPORTE'],['F','Preciario MO + Mat'],['G',t.codigo],['H','IMPORTE']].forEach(([k,h])=>{ const c = ws.getCell(k+'2');
+    c.value = h; c.font = (k==='C'||k==='G') ? XL_ROJO : {bold:true, size:11}; c.border = k==='A' ? {...XL_BOX, bottom:{style:'medium'}} : XL_BOX; c.alignment = {horizontal: k==='A'?'left':'center'}; });
+  let r = 3, sD = 0, sH = 0;
+  for (const p of pre){
+    const pr = precios[p.id]||{}, B = Number(pr.precio_mo)||0, F = Number(pr.precio_mo_mat)||0, C = Number(m[p.id]?.cant_mo)||0, G = Number(m[p.id]?.cant_mo_mat)||0;
+    const row = ws.getRow(r);
+    row.getCell(1).value = p.descripcion; row.getCell(2).value = B; row.getCell(6).value = F;
+    if (C) row.getCell(3).value = C; if (G) row.getCell(7).value = G;
+    row.getCell(4).value = {formula:`C${r}*B${r}`, result:C*B}; row.getCell(8).value = {formula:`G${r}*F${r}`, result:G*F}; sD += C*B; sH += G*F;
+    [1,2,3,6,7].forEach(i=>{ const c=row.getCell(i); c.font = tx; c.border = XL_BOX; c.alignment = {horizontal: i===1?'left':'center'}; });
+    [2,4,6,8].forEach(i=>{ row.getCell(i).numFmt = XL_EUR2; row.getCell(i).alignment = {horizontal:'center'}; });
+    r++;
+  }
+  const u = r-1, a = r+1;
+  ws.getCell(`C${a}`).value = 'TOTAL'; ws.getCell(`C${a}`).font = {bold:true};
+  ws.getCell(`D${a}`).value = {formula:`SUM(D3:D${u})`, result:sD}; ws.getCell(`H${a}`).value = {formula:`SUM(H3:H${u})`, result:sH};
+  ws.getCell(`E${a+3}`).value = 'TOTAL (Mixto)'; ws.getCell(`F${a+3}`).value = {formula:`D${a}+H${a}`, result:sD+sH};
+  [`D${a}`,`H${a}`,`F${a+3}`].forEach(k=>{ ws.getCell(k).numFmt = XL_EUR2; ws.getCell(k).font = {bold:true}; ws.getCell(k).alignment = {horizontal:'center'}; });
+  [`E${a+3}`,`F${a+3}`].forEach(k=>{ ws.getCell(k).border = XL_BOX; ws.getCell(k).font = {bold:true}; });
+  return ws;
+}
+
+async function descargarExcel(tipo, tks, pre, ps, precios, resumen){
+  try {
+    toast('Preparando el Excel…');
+    const ExcelJS = await cargarExcelJS();
+    const wb = new ExcelJS.Workbook(); wb.creator = 'Control de Tickets · Elecnor'; wb.created = new Date();
+    wb.calcProperties = {fullCalcOnLoad:true};
+    if (resumen){
+      const ws = wb.addWorksheet('Resumen', {views:[{state:'frozen', ySplit:1}]});
+      ws.columns = [{header:'Ticket',key:'c',width:18},{header:'CODU',key:'u',width:10},{header:'Sede',key:'s',width:40},{header:'Subcontrata',key:'e',width:24},
+        {header:'Validado',key:'f',width:12},{header:'Subtotal',key:'b',width:14},{header:'Total sin IVA',key:'n',width:15},{header:'IVA',key:'i',width:13},{header:'Total con IVA',key:'t',width:15}];
+      const {data:meds} = await sb.from('ticket_mediciones').select('ticket_id,validado_en'); const md = Object.fromEntries((meds||[]).map(m=>[m.ticket_id,m]));
+      tks.forEach(t=>{ const v = ventaGVA(ps.filter(p=>p.ticket_id===t.id), precios);
+        ws.addRow({c:t.codigo, u:t.codu||'', s:t.sede||'', e:t.empresa||'', f:md[t.id]?.validado_en?new Date(md[t.id].validado_en):null, b:r2(v.sub), n:v.sin, i:v.iva, t:v.con}); });
+      const n = tks.length+1, tr = ws.addRow({c:'TOTAL'});
+      ['F','G','H','I'].forEach(k=>tr.getCell(k).value = {formula:`SUM(${k}2:${k}${n})`, result: tks.reduce((s,t)=>{ const v=ventaGVA(ps.filter(p=>p.ticket_id===t.id),precios); return s+({F:r2(v.sub),G:v.sin,H:v.iva,I:v.con})[k]; },0)});
+      ws.getRow(1).font = {bold:true}; tr.font = {bold:true};
+      ws.getColumn('f').numFmt = 'dd/mm/yyyy'; ['b','n','i','t'].forEach(k=>ws.getColumn(k).numFmt = XL_EUR2);
+    }
+    tks.forEach(t => (tipo==='venta' ? hojaVenta : hojaSub)(wb, t, pre, ps.filter(p=>p.ticket_id===t.id), precios));
+    const buf = await wb.xlsx.writeBuffer();
+    const url = URL.createObjectURL(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    const hoy = new Date().toISOString().slice(0,10);
+    const nom = resumen ? `Venta GVA ${hoy}.xlsx` : tipo==='venta' ? `Venta ${tks[0].codigo}.xlsx` : `Subcontrata ${tks[0].codigo}.xlsx`;
+    const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 5000);
+  } catch (e) { toast(e.message || 'No se ha podido generar el Excel'); }
 }
 
 /* ---------- Importar de Jira (admin) ---------- */
@@ -990,7 +1202,7 @@ function modal(html, onOk, okTxt){
 }
 function cerrarModal(){ document.querySelector('.modal')?.remove(); }
 
-const VISTAS = { tickets:vTickets, ticket:vTicket, panel:vPanel, importar:vImportar, rentabilidad:vRentabilidad, jira:vJira,
+const VISTAS = { tickets:vTickets, ticket:vTicket, panel:vPanel, importar:vImportar, rentabilidad:vRentabilidad, venta:vVenta, jira:vJira,
   empresas:()=>vCatalogo('empresas'), tecnicos:()=>vCatalogo('tecnicos'), sedes:()=>vCatalogo('sedes'), preciario:vPreciario };
 
 const { data:{ session } } = await sb.auth.getSession();

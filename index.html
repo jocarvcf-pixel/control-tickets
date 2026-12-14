@@ -390,7 +390,7 @@ async function vTicket(id){
   <div class="panel"><div class="actions">
     ${puedeEditar?`<button class="btn" id="editar">Editar</button>`:''}
     ${puedeEditar&&t.estado!=='Finalizado'?`<button class="btn ghost" id="finalizar">Marcar finalizado</button>`:''}
-    ${esAdmin()?`<button class="btn accent" id="enviar">Enviar a ${esc(t.empresa||'subcontrata')}</button>`:''}
+    ${esAdmin()?`<button class="btn accent" id="enviar">Enviar a subcontrata</button>`:''}
     ${t.carpeta_drive?`<a class="btn ghost" href="${esc(t.carpeta_drive)}" target="_blank" rel="noopener">Carpeta de Drive</a>`:''}
     ${esAdmin()?`<button class="btn danger" id="borrar" style="margin-left:auto">Eliminar</button>`:''}
   </div></div>
@@ -405,6 +405,7 @@ async function vTicket(id){
     <div><small>Envío</small>${t.estado_envio==='Enviado'?`<span class="badge b-env">Enviado ${fmtFH(t.enviado_en)}</span>`:'<span class="badge b-noenv">Pendiente</span>'}</div>
     <div><small>Archivo de origen</small>${esc(t.archivo_origen||'—')}</div>
   </div></div>
+  ${esAdmin()?`<div class="panel"><h3>Enviado a subcontratas</h3><div id="enlaces"><div class="sub">Cargando…</div></div></div>`:''}
   <div class="panel"><h3>Trabajos a realizar</h3><div class="pre">${esc(t.trabajos||'—')}</div></div>
   <div class="panel"><h3>Notas / proceso de los trabajos</h3><div class="pre">${esc(t.descripcion||'—')}</div></div>
   <div class="panel"><h3>Partidas instaladas</h3><div id="partidas"><div class="sub">Cargando…</div></div></div>
@@ -428,7 +429,8 @@ async function vTicket(id){
     async ()=>{ if(!$('#confBorrar').checked) { toast('Marca la casilla para confirmar'); return false; }
       const {error}=await sb.rpc('borrar_ticket',{p_id:t.id}); if(error) return toast(error.message);
       avisarHoja(); toast(`${t.codigo} borrado. El Excel y el Drive se limpian en unos segundos.`); ir('tickets'); }, 'Eliminar de todas partes');
-  if ($('#enviar')) $('#enviar').onclick = () => enviar(t, emp);
+  if ($('#enviar')) $('#enviar').onclick = () => enviar(t, emps);
+  if ($('#enlaces')) pintarEnlaces(t);
   pintarPartidas(t, puedeEditar);
   // fotos
   const subidas = fotos.filter(f=>f.subida);
@@ -462,18 +464,58 @@ async function vTicket(id){
     if(up.error) return toast(up.error.message); await sb.from('tickets').update({planos:ruta}).eq('id',t.id); ir('ticket',t.id); };
 }
 
-function enviar(t, emp){
-  const para = emp?.correo || '';
-  const asunto = `Ticket ${t.codigo} · ${t.sede||''} · Urgencia ${t.urgencia||''}`;
-  const cuerpo = `Hola,\n\nOs enviamos el ticket ${t.codigo} para su ejecución.\n\nSede: ${t.sede||'—'}\nUrgencia: ${URG[t.urgencia]||'—'}\nTécnico asignado: ${t.tecnico||'—'}\nContacto en sede: ${t.contacto_sede||'—'}\n\n${t.trabajos||''}\n\n${t.carpeta_drive?'Documentación gráfica: '+t.carpeta_drive+'\n\n':''}Un saludo.`;
-  modal(`<h3>Enviar ticket a ${esc(t.empresa||'la subcontrata')}</h3><p class="sub">Se abrirá tu correo con el mensaje preparado. Revísalo y envíalo desde allí; el ticket quedará marcado como enviado.</p>
-    <label>Para</label><input id="mPara" value="${esc(para)}"><label>Asunto</label><input id="mAs" value="${esc(asunto)}"><label>Mensaje</label><textarea id="mCu" style="min-height:220px">${esc(cuerpo)}</textarea>`,
+// Enlace privado para una subcontrata: solo ve ESTE ticket (página ver.html), sin usuario ni contraseña
+const URL_VER = location.origin + location.pathname.replace(/[^/]*$/, '') + 'ver.html';
+const nuevoToken = () => { const b = crypto.getRandomValues(new Uint8Array(24)); return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
+function enviar(t, emps){
+  const conCorreo = (emps||[]).filter(e => e.correo);
+  const actual = conCorreo.findIndex(e => e.nombre === t.empresa);
+  modal(`<h3>Enviar ${esc(t.codigo)} a una subcontrata</h3>
+    <p class="sub">Le llegará un correo con un enlace privado. Con ese enlace solo podrá ver <b>este ticket</b>: datos, trabajos a realizar, fotos y plano. No ve precios, notas internas ni otros tickets.</p>
+    <label>Subcontrata</label>
+    <select id="eEmp"><option value="">— Otra (escribe el correo) —</option>${conCorreo.map((e,i)=>`<option value="${i}" ${i===actual?'selected':''}>${esc(e.nombre)}</option>`).join('')}</select>
+    <label>Correo</label><input id="ePara" type="text" placeholder="correo@subcontrata.com" value="${esc(actual>=0?conCorreo[actual].correo:'')}">
+    <label>Mensaje para la subcontrata (opcional)</label><textarea id="eNota" style="min-height:90px" placeholder="Ej.: Por favor, confirmad fecha de visita."></textarea>
+    <label>El enlace caduca en</label><select id="eDias"><option value="30">30 días</option><option value="90" selected>90 días</option><option value="180">6 meses</option></select>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--text)"><input type="checkbox" id="eAsig" style="width:auto" checked> Poner esta subcontrata como empresa del ticket</label>`,
     async () => {
-      const href = 'mailto:' + encodeURIComponent($('#mPara').value) + '?subject=' + encodeURIComponent($('#mAs').value) + '&body=' + encodeURIComponent($('#mCu').value);
-      location.href = href;
-      await sb.from('tickets').update({estado_envio:'Enviado', enviado_en:new Date().toISOString()}).eq('id',t.id); avisarHoja();
-      setTimeout(()=>ir('ticket',t.id), 500);
-    }, 'Abrir correo');
+      const i = $('#eEmp').value, e = i === '' ? null : conCorreo[+i];
+      const correos = $('#ePara').value.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean);
+      if (!correos.length || correos.some(x=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) { toast('Revisa el correo de la subcontrata'); return false; }
+      const dias = +$('#eDias').value, caduca = new Date(Date.now() + dias*864e5).toISOString();
+      const { error } = await sb.from('ticket_enlaces').insert({ token: nuevoToken(), ticket_id: t.id, empresa: e?.nombre || null, correo: correos.join(', '), nota: $('#eNota').value.trim() || null, caduca_en: caduca });
+      if (error) { toast(error.message); return false; }
+      const cambios = { estado_envio: 'Enviado', enviado_en: new Date().toISOString() };
+      if (e && $('#eAsig').checked) cambios.empresa = e.nombre;
+      await sb.from('tickets').update(cambios).eq('id', t.id);
+      avisarHoja(); toast(`Enviando el correo a ${correos.join(', ')}…`);
+      setTimeout(() => ir('ticket', t.id), 400);
+    }, 'Enviar correo');
+  $('#eEmp').onchange = ev => { const e = conCorreo[+ev.target.value]; $('#ePara').value = ev.target.value === '' ? '' : (e?.correo || ''); if (ev.target.value === '') $('#ePara').focus(); };
+}
+async function pintarEnlaces(t){
+  const { data: ls } = await sb.from('ticket_enlaces').select('*').eq('ticket_id', t.id).order('creado_en', { ascending: false });
+  const caja = $('#enlaces'); if (!caja) return;
+  if (!ls?.length) { caja.innerHTML = '<div class="sub">Todavía no se ha enviado a ninguna subcontrata. Usa «Enviar a subcontrata».</div>'; return; }
+  const ahora = new Date();
+  caja.innerHTML = `<div style="overflow-x:auto"><table><thead><tr><th>Subcontrata</th><th>Enviado</th><th>Correo</th><th>Lo han abierto</th><th>Acceso</th><th></th></tr></thead><tbody>${ls.map(l => {
+    const vivo = !l.revocado && new Date(l.caduca_en) > ahora;
+    return `<tr><td><b>${esc(l.empresa || 'Otra')}</b><div class="sub">${esc(l.correo)}</div></td>
+      <td>${fmtFH(l.creado_en)}</td>
+      <td>${l.correo_enviado ? `<span class="badge b-env">Enviado</span>` : `<span class="badge b-noenv">Enviando…</span>`}</td>
+      <td>${l.accesos ? `${l.accesos} ${l.accesos===1?'vez':'veces'}<div class="sub">Última: ${fmtFH(l.ultimo_acceso)}</div>` : '<span class="sub">Aún no</span>'}</td>
+      <td>${l.revocado ? '<span class="sub">Quitado</span>' : vivo ? `Hasta ${fmtF(l.caduca_en)}` : '<span class="sub">Caducado</span>'}</td>
+      <td style="white-space:nowrap">${vivo ? `<button class="btn ghost sm" data-copiar="${esc(l.token)}">Copiar enlace</button> <button class="btn danger sm" data-quitar="${l.id}">Quitar acceso</button>` : ''}</td></tr>`;
+  }).join('')}</tbody></table></div>`;
+  caja.querySelectorAll('[data-copiar]').forEach(b => b.onclick = async () => {
+    const url = URL_VER + '#t=' + b.dataset.copiar;
+    try { await navigator.clipboard.writeText(url); toast('Enlace copiado'); } catch { prompt('Copia el enlace:', url); }
+  });
+  caja.querySelectorAll('[data-quitar]').forEach(b => b.onclick = () => modal(`<h3>¿Quitar el acceso?</h3><p class="sub">El enlace dejará de funcionar al momento. Si hace falta, puedes volver a enviar el ticket.</p>`, async () => {
+    const { error } = await sb.from('ticket_enlaces').update({ revocado: true }).eq('id', b.dataset.quitar);
+    toast(error ? error.message : 'Acceso quitado'); pintarEnlaces(t);
+  }, 'Quitar acceso'));
+  if (ls.some(l => !l.correo_enviado && !l.revocado)) setTimeout(() => { if (vista === 'ticket' && $('#enlaces')) pintarEnlaces(t); }, 8000);
 }
 
 async function editarTicket(t){

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#003f87">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Ticket · Elecnor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#003f87; --navy-2:#0a4f9e; --accent:#f57c00;
+  --bg:#f4f6f9; --card:#fff; --line:#e3e8ef; --text:#1b2433; --muted:#6b7686;
+  --alta:#d64545; --alta-bg:#fdeaea; --media:#e08a1e; --media-bg:#fdf3e3; --baja:#6b7686; --baja-bg:#eef1f5;
+  --pend:#2f6fd6; --pend-bg:#e8f0fc; --curso:#8a5cd6; --curso-bg:#f1ebfb; --fin:#2e9e6a; --fin-bg:#e5f5ed;
+  --shadow:0 1px 2px rgba(15,42,68,.06),0 4px 14px rgba(15,42,68,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--navy-2)}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 48px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border-radius:14px;padding:14px 18px;box-shadow:var(--shadow);margin-bottom:18px}
+.top img{height:40px;width:auto;display:block}
+.top img.gva{height:42px}
+h1{font-size:24px;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:14px}
+.card{background:var(--card);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow);margin-bottom:16px}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 12px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.grid small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:2px}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.u-ALTA{background:var(--alta-bg);color:var(--alta)}.u-MEDIA{background:var(--media-bg);color:var(--media)}.u-BAJA{background:var(--baja-bg);color:var(--baja)}
+.e-Pendiente{background:var(--pend-bg);color:var(--pend)}.e-En{background:var(--curso-bg);color:var(--curso)}.e-Finalizado{background:var(--fin-bg);color:var(--fin)}
+.texto{white-space:pre-wrap;margin:0}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.fotos a{display:block;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#eef1f5}
+.fotos img{width:100%;height:100%;object-fit:cover;display:block}
+.plano img{max-width:100%;border-radius:10px;display:block}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--navy);color:#fff;border-radius:10px;padding:10px 16px;text-decoration:none;font-weight:600;font-size:14px}
+.aviso{background:#fff;border-radius:14px;padding:40px 24px;text-align:center;box-shadow:var(--shadow)}
+.aviso h1{font-size:20px;margin-bottom:8px}
+.pie{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}
+.lightbox{position:fixed;inset:0;background:rgba(10,16,28,.88);display:grid;place-items:center;z-index:50;padding:16px;cursor:zoom-out}
+.lightbox img{max-width:100%;max-height:100%;border-radius:8px}
+@media (max-width:560px){.top img{height:30px}.top img.gva{height:32px}h1{font-size:21px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><img src="elecnor.png" alt="Elecnor"><img class="gva" src="gva.png" alt="Generalitat Valenciana"></div>
+  <div id="contenido"><div class="aviso"><div class="sub">Cargando el ticket…</div></div></div>
+  <div class="pie">Enlace privado para la subcontrata. No lo reenvíes: da acceso solo a este ticket.</div>
+</div>
+<script>
+const FUNC = 'https://grgigjvtbaowaaymfvfi.supabase.co/functions/v1/ver-ticket';
+const URG = {ALTA:'Urgencia alta · sin alternativa', MEDIA:'Urgencia media · degradado con alternativa', BAJA:'Urgencia baja · consulta / petición'};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fecha = d => d ? new Date(d).toLocaleDateString('es-ES', {day:'numeric', month:'long', year:'numeric'}) : '—';
+const caja = document.getElementById('contenido');
+const token = (location.hash.match(/t=([A-Za-z0-9_-]+)/) || [])[1];
+
+function aviso(titulo, texto){ caja.innerHTML = `<div class="aviso"><h1>${esc(titulo)}</h1><div class="sub">${esc(texto)}</div></div>`; }
+
+async function cargar(){
+  if (!token) return aviso('Enlace incompleto', 'Abre el enlace tal cual te llegó en el correo.');
+  let r;
+  try { r = await fetch(FUNC, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token }) }); }
+  catch (e) { return aviso('Sin conexión', 'No se ha podido cargar el ticket. Revisa la conexión y vuelve a intentarlo.'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) return aviso('No disponible', d.error || 'No se ha podido abrir este ticket.');
+  const t = d.ticket;
+  document.title = `${t.codigo} · Elecnor`;
+  const trabajos = String(t.trabajos || '').replace(/^DESCRIPCI[ÓO]N:\s*/i, '').trim();
+  caja.innerHTML = `
+    <div class="card">
+      <h1>${esc(t.codigo)}</h1>
+      <div class="sub">${esc(t.sede || 'Sede sin indicar')}</div>
+      <div class="badges">${t.urgencia ? `<span class="badge u-${esc(t.urgencia)}">${esc(URG[t.urgencia] || t.urgencia)}</span>` : ''}${t.estado ? `<span class="badge e-${esc(String(t.estado).split(' ')[0])}">${esc(t.estado)}</span>` : ''}</div>
+    </div>
+    <div class="card"><h2>Datos</h2><div class="grid">
+      <div><small>Sede</small>${esc(t.sede || '—')}</div>
+      <div><small>Contacto en sede</small>${esc(t.contacto_sede || '—')}</div>
+      <div><small>Fecha de registro</small>${fecha(t.fecha_registro)}</div>
+      ${d.empresa ? `<div><small>Subcontrata</small>${esc(d.empresa)}</div>` : ''}
+    </div></div>
+    <div class="card"><h2>Trabajos a realizar</h2><p class="texto">${esc(trabajos || 'Sin detallar.')}</p></div>
+    ${d.plano ? `<div class="card plano"><h2>Plano</h2>${d.plano.pdf ? `<a class="btn" href="${esc(d.plano.url)}" target="_blank" rel="noopener">Abrir plano (PDF)</a>` : `<a href="${esc(d.plano.url)}" target="_blank" rel="noopener"><img src="${esc(d.plano.url)}" alt="Plano"></a>`}</div>` : ''}
+    <div class="card"><h2>Fotografías (${d.fotos.length})</h2>${d.fotos.length ? `<div class="fotos">${d.fotos.map(u => `<a href="${esc(u)}" data-u="${esc(u)}"><img loading="lazy" src="${esc(u)}" alt="Foto"></a>`).join('')}</div>` : '<div class="sub">Sin fotos.</div>'}</div>
+    <div class="sub" style="text-align:center">Este enlace caduca el ${fecha(d.caduca_en)}.</div>`;
+  document.querySelectorAll('.fotos a').forEach(a => a.onclick = ev => { ev.preventDefault(); const l = document.createElement('div'); l.className = 'lightbox'; l.innerHTML = `<img src="${a.dataset.u}" alt="Foto">`; l.onclick = () => l.remove(); document.body.appendChild(l); });
+}
+cargar();
+</script>
+</body>
+</html>

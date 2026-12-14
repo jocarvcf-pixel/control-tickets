@@ -755,7 +755,7 @@ async function datosPrecios(){
 }
 function calcLinea(q, pr, modalidad, g){
   pr = pr || {}; q = Number(q)||0;
-  const venta = q*Number(pr.venta_gva||0);
+  const venta = q*(pr.oferta!=null ? Number(pr.oferta)*(1+CI+BI) : Number(pr.venta_gva||0)); // mismo cálculo que el Excel de venta
   const material = modalidad==='MO' ? q*Number(pr.coste_material||0)*(1+g) : 0;
   const contrata = q*Number((modalidad==='MO'?pr.precio_mo:pr.precio_mo_mat)||0);
   const gastos = g*(venta-material);

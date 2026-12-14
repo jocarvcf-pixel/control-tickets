@@ -696,15 +696,16 @@ async function pintarGraficosPanel(tks, ps, precios){
 
 /* ---------- Catálogos ---------- */
 const CAT = {
-  empresas:{titulo:'Empresas', sub:'Subcontratas y correo de destino de los tickets', orden:'nombre', hoja:'Directorio Empresas', campos:[['nombre','Empresa / subcontrata'],['correo','Correo de destino','email']]},
+  empresas:{titulo:'Empresas', sub:'Subcontratas y correo de destino de los tickets', orden:'nombre', hoja:'Directorio Empresas', editable:true,
+    campos:[['nombre','Empresa / subcontrata'],['correo','Correo de destino','email'],['contacto','Persona de contacto'],['telefono','Teléfono','tel']]},
   tecnicos:{titulo:'Técnicos', sub:'Quien tenga aquí su correo puede crear su cuenta en la app', orden:'nombre', hoja:'TECNICOS', campos:[['nombre','Nombre'],['correo','Correo','email']]},
   sedes:{titulo:'Sedes', sub:'Centros donde se realizan los trabajos', orden:'nombre', campos:[['codigo','Código'],['nombre','Centro / sede']]},
 };
 async function vCatalogo(tabla){
   const c = CAT[tabla]; const filas = await cargar(tabla, c.orden);
-  let q=''; const edita = esAdmin() && !c.hoja;
+  let q=''; const edita = esAdmin() && (!c.hoja || c.editable);
   $('#main').innerHTML = `<div class="top"><div><h2>${c.titulo}</h2><div class="sub">${c.sub} · ${filas.length} registros</div></div>${edita?`<button class="btn accent" id="nuevo">${ico.mas} Añadir</button>`:''}</div>
-   ${c.hoja?`<div class="note">Esta lista viene de la pestaña «${c.hoja}» de la hoja de Google. Para cambiarla, edítala allí: la app se actualiza sola en un minuto.</div>`:''}
+   ${c.hoja?(c.editable?`<div class="note">${edita?'Puedes añadir, cambiar y borrar empresas aquí. ':''}Los cambios se copian solos a la pestaña «${c.hoja}» del Excel, y lo que se cambie allí también aparece aquí.</div>`:`<div class="note">Esta lista viene de la pestaña «${c.hoja}» de la hoja de Google. Para cambiarla, edítala allí: la app se actualiza sola en un minuto.</div>`):''}
    <div class="filters"><input class="search" id="q" placeholder="Buscar…"></div><div id="tabla"></div>`;
   const pintar = () => {
     const f = filas.filter(r => !q || c.campos.some(([k])=>String(r[k]??'').toLowerCase().includes(q)));
@@ -712,15 +713,22 @@ async function vCatalogo(tabla){
       f.map(r=>`<tr>${c.campos.map(([k,,t])=>t==='number'?`<td class="num">${eur(r[k])}</td>`:t==='email'&&r[k]?`<td><a href="mailto:${esc(r[k])}">${esc(r[k])}</a></td>`:`<td>${esc(r[k]??'—')}</td>`).join('')}
       ${edita?`<td><div class="actions"><button class="btn ghost sm" data-ed="${r.id}">Editar</button><button class="btn danger sm" data-del="${r.id}">Borrar</button></div></td>`:''}</tr>`).join('') || `<tr><td colspan="9" class="sub">Sin resultados</td></tr>`}</tbody></table>`;
     document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>form(filas.find(r=>r.id==b.dataset.ed)));
-    document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const r=filas.find(r=>r.id==b.dataset.del); modal(`<h3>¿Borrar «${esc(r[c.campos[0][0]])}»?</h3><p class="sub">No se puede deshacer.</p>`, async()=>{const {error}=await sb.from(tabla).delete().eq('id',r.id); if(error) return toast(error.message); toast('Borrado'); vCatalogo(tabla);}, 'Borrar');});
+    document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const r=filas.find(r=>r.id==b.dataset.del); modal(`<h3>¿Borrar «${esc(r[c.campos[0][0]])}»?</h3><p class="sub">No se puede deshacer.${c.editable?' También se quitará de la pestaña «'+c.hoja+'» del Excel.':''}</p>`, async()=>{const {error}=await sb.from(tabla).delete().eq('id',r.id); if(error) return toast(error.message); if(c.editable) avisarHoja(); toast('Borrado'); vCatalogo(tabla);}, 'Borrar');});
   };
   $('#q').oninput = e => { q=e.target.value.toLowerCase(); pintar(); };
   if (edita) $('#nuevo').onclick = () => form(null);
   function form(r){
-    modal(`<h3>${r?'Editar':'Añadir'} · ${c.titulo}</h3>${c.campos.map(([k,l,t])=>`<label>${l}</label><input id="c_${k}" type="${t==='number'?'number':t||'text'}" step="0.01" value="${esc(r?.[k]??'')}">`).join('')}`,
+    modal(`<h3>${r?'Editar':'Añadir'} · ${c.titulo}</h3>${c.campos.map(([k,l,t])=>`<label>${l}</label><input id="c_${k}" type="${t==='number'?'number':t==='email'?'text':t||'text'}" step="0.01" value="${esc(r?.[k]??'')}" ${t==='email'?'inputmode="email" placeholder="correo@empresa.com (varios: sepáralos con comas)"':''}>`).join('')}`,
       async () => { const d={}; c.campos.forEach(([k,,t])=>{const v=$('#c_'+k).value.trim(); d[k]= v===''?null:(t==='number'?Number(v):v)});
+        if (c.campos[0] && !d[c.campos[0][0]]) { toast('Falta el nombre'); return false; }
+        const malCorreo = c.campos.some(([k,,t]) => t==='email' && d[k] && d[k].split(/[,;\s]+/).filter(Boolean).some(x=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)));
+        if (malCorreo) { toast('Revisa el correo: no parece válido'); return false; }
         const res = r ? await sb.from(tabla).update(d).eq('id',r.id) : await sb.from(tabla).insert(d);
-        if (res.error){ toast(res.error.message); return false; } toast('Guardado'); vCatalogo(tabla); }, 'Guardar');
+        if (res.error){ toast(/duplicate|unique/i.test(res.error.message) ? 'Ya existe una con ese nombre' : res.error.message); return false; }
+        // si cambia el nombre de una empresa, se cambia también en sus tickets
+        if (tabla==='empresas' && r && d.nombre && d.nombre !== r.nombre) await sb.from('tickets').update({ empresa: d.nombre }).eq('empresa', r.nombre);
+        if (c.editable) { cache[tabla] = null; avisarHoja(); }
+        toast(c.editable ? 'Guardado. Se copia al Excel en unos segundos.' : 'Guardado'); vCatalogo(tabla); }, 'Guardar');
   }
   pintar();
 }

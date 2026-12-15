@@ -69,6 +69,10 @@ textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px
 .msg{padding:10px 12px;border-radius:10px;font-size:14px;margin-bottom:12px}
 .msg.ok{background:var(--fin-bg);color:#1d6b47}.msg.info{background:var(--pend-bg);color:#1f4f9e}.msg.err{background:var(--alta-bg);color:#a12f2f}
 @media (max-width:640px){.cab{display:none}.fila{grid-template-columns:1fr 1fr;row-gap:6px}.fila .d{grid-column:1/-1}.fila .imp{grid-column:1/-1}.fila label small{display:block;font-size:11px;color:var(--muted)}}
+.docs{display:flex;flex-direction:column;gap:8px}
+.doc{display:flex;align-items:center;gap:12px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--text);font-weight:500}
+.doc:hover{border-color:var(--navy-2);background:#f7faff}
+.doc .pdf{background:#d64545;color:#fff;font-size:11px;font-weight:700;padding:4px 7px;border-radius:6px}
 @media (max-width:560px){.top img{height:30px}.top img.gva{height:32px}h1{font-size:21px}}
 </style>
 </head>
@@ -114,6 +118,7 @@ async function cargar(){
     <div class="card"><h2>Trabajos a realizar</h2><p class="texto">${esc(trabajos || 'Sin detallar.')}</p></div>
     ${d.plano ? `<div class="card plano"><h2>Plano</h2>${d.plano.pdf ? `<a class="btn" href="${esc(d.plano.url)}" target="_blank" rel="noopener">Abrir plano (PDF)</a>` : `<a href="${esc(d.plano.url)}" target="_blank" rel="noopener"><img src="${esc(d.plano.url)}" alt="Plano"></a>`}</div>` : ''}
     ${galeria('Fotos del GESTIC', d.fotos_gestic || [], 'Este GESTIC no trae fotos.')}
+    ${(d.documentos||[]).length ? `<div class="card"><h2>Documentos del ticket (${d.documentos.length})</h2><div class="docs">${d.documentos.map(x => `<a class="doc" href="${esc(x.url)}" target="_blank" rel="noopener"><span class="pdf">PDF</span><span>${esc(x.nombre.replace(/^Orden_/i,'Orden de trabajo · ').replace(/\.pdf$/i,''))}</span></a>`).join('')}</div></div>` : ''}
     <div class="card" id="fotosInst"></div>
     <div class="card" id="med"></div>
     <div class="sub" style="text-align:center">Este enlace caduca el ${fecha(d.caduca_en)}.</div>`;

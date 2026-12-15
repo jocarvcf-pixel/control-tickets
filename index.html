@@ -366,7 +366,7 @@ async function vTickets(){
   <div class="grid" id="lista"></div>`;
   if (esAdmin()) $('#nuevo').onclick = () => editarTicket(null);
   const [tks, tecs, {data:revs}] = await Promise.all([cargar('tickets','fecha_registro'), cargar('tecnicos','nombre'),
-    esAdmin() ? sb.from('ticket_mediciones').select('ticket_id').eq('estado','enviado') : Promise.resolve({data:[]})]);
+    esAdmin() ? sb.from('ticket_mediciones').select('ticket_id').eq('estado','enviado').eq('revision_quitada', false) : Promise.resolve({data:[]})]);
   // tickets con mediciones enviadas por la subcontrata y pendientes de revisar
   porRevisar = new Set((revs||[]).map(r=>r.ticket_id));
   sb.from('sincronizacion').select('ultima').eq('id',1).maybeSingle().then(({data})=>{ if(!data?.ultima) { $('#syncInfo').innerHTML='<span class="sync old">Pendiente de conectar con la hoja de Google</span>'; return; }
@@ -853,7 +853,7 @@ async function pintarPartidas(t, puede){
     sb.from('ticket_partidas').select('*').eq('ticket_id',t.id), datosPrecios(), sb.from('ticket_mediciones').select('*').eq('ticket_id',t.id).maybeSingle()]);
   cache.preciario = pre;
   const porId = Object.fromEntries(pre.map(p=>[p.id,p]));
-  const adm = !!precios, g = cache.gastos, estado = med?.estado || 'borrador', bloq = estado==='validado';
+  const adm = !!precios, g = cache.gastos, estado = med?.estado || 'borrador', bloq = estado==='validado', quitada = estado==='enviado' && med?.revision_quitada;
   const editable = puede && !bloq;
   ps.sort((a,b)=>(porId[a.preciario_id]?.item??999)-(porId[b.preciario_id]?.item??999));
   const lineas = ps.map(p=>({p, x:porId[p.preciario_id]||{}, c: adm ? calcP(p, precios[p.preciario_id], g) : null}));
@@ -861,11 +861,14 @@ async function pintarPartidas(t, puede){
   const q = v => Number(v) ? String(Number(v)).replace('.',',') : '';
   const inp = (p,k) => editable ? `<input type="text" inputmode="decimal" value="${q(p[k])}" data-q="${p.id}" data-k="${k}" aria-label="Cantidad">` : (q(p[k])||'—');
   const info = estado==='validado' ? `Validado${med.validado_por?' por '+esc(med.validado_por):''} el ${fmtFH(med.validado_en)}.`
+    : quitada ? `${esc(med.enviado_por||'La subcontrata')} lo envió el ${fmtFH(med.enviado_en)}. Lo has quitado de «Para revisar» (no sale en naranja en la lista).`
     : estado==='enviado' ? `${esc(med.enviado_por||'La subcontrata')} lo envió el ${fmtFH(med.enviado_en)}. Revísalo y valídalo para que cuente en la venta a la GVA.`
     : ps.length ? 'La subcontrata aún no lo ha enviado.' : 'La subcontrata lo rellena desde el enlace privado que le mandas con «Enviar a subcontrata».';
   $('#partidas').innerHTML = `
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">${bMed(estado)}<span class="sub" style="flex:1;min-width:200px">${info}</span>
-      ${esAdmin() ? (bloq ? `<button class="btn ghost sm" id="mReabrir">Reabrir para corregir</button>` : ps.length ? `<button class="btn sm" id="mValidar">Validar mediciones</button>` : '') : ''}</div>
+      ${esAdmin() ? (bloq ? `<button class="btn ghost sm" id="mReabrir">Reabrir para corregir</button>` : ps.length ? `<button class="btn sm" id="mValidar">Validar mediciones</button>` : '') : ''}
+      ${esAdmin() && estado==='enviado' ? `<button class="btn ghost sm" id="mRevision">${quitada ? 'Volver a poner «Para revisar»' : 'Quitar de «Para revisar»'}</button>` : ''}
+      ${esAdmin() && (ps.length || med) ? `<button class="btn danger sm" id="mLimpiar">Limpiar mediciones</button>` : ''}</div>
     ${med?.nota ? `<div class="pre" style="margin-bottom:12px"><b>Observaciones de la subcontrata:</b> ${esc(med.nota)}</div>` : ''}
     ${ps.length?`<div style="overflow-x:auto"><table class="partidas"><thead><tr><th>Partida</th><th>Ud.</th><th style="text-align:right">Solo mano de obra</th><th style="text-align:right">MO + material</th>${adm?'<th style="text-align:right">Pago contrata</th><th style="text-align:right">Me paga GVA</th><th style="text-align:right">Beneficio</th><th style="text-align:right">Margen</th>':''}${editable?'<th></th>':''}</tr></thead><tbody>
     ${lineas.map(({p,x,c})=>`<tr><td>${esc(x.descripcion)}<div class="cat">${esc(x.codigo||'')}${x.codigo&&x.categoria?' · ':''}${esc(x.categoria||'')}</div></td><td>${esc(x.ud||'')}</td>
@@ -888,6 +891,18 @@ async function pintarPartidas(t, puede){
   if ($('#mValidar')) $('#mValidar').onclick = async () => {
     const {error} = await sb.from('ticket_mediciones').upsert({ticket_id:t.id, estado:'validado', validado_en:ahora(), validado_por:perfil?.correo||null, actualizado_en:ahora()});
     if (error) return toast(error.message); toast('Mediciones validadas. Ya cuentan en «Venta a GVA».'); repintar(); };
+  if ($('#mRevision')) $('#mRevision').onclick = async () => {
+    const {error} = await sb.from('ticket_mediciones').update({revision_quitada: !quitada, actualizado_en: ahora()}).eq('ticket_id', t.id);
+    if (error) return toast(error.message); toast(quitada ? 'Vuelve a salir en «Para revisar».' : 'Quitado de «Para revisar».'); repintar(); };
+  if ($('#mLimpiar')) $('#mLimpiar').onclick = () => modal(`<h3>¿Limpiar las mediciones?</h3>
+      <p class="sub">Se borran <b>todas las partidas</b> de este ticket (${ps.length}) y las mediciones vuelven a «Sin enviar». La subcontrata podrá rellenarlas de nuevo desde su enlace. Esto no se puede deshacer.</p>`,
+    async () => {
+      const r1 = await sb.from('ticket_partidas').delete().eq('ticket_id', t.id);
+      if (r1.error) { toast(r1.error.message); return false; }
+      const r2 = await sb.from('ticket_mediciones').delete().eq('ticket_id', t.id);
+      if (r2.error) { toast(r2.error.message); return false; }
+      toast('Mediciones limpiadas.'); repintar();
+    }, 'Limpiar');
   if ($('#mReabrir')) $('#mReabrir').onclick = async () => {
     const {error} = await sb.from('ticket_mediciones').update({estado:'enviado', validado_en:null, validado_por:null, actualizado_en:ahora()}).eq('ticket_id',t.id);
     if (error) return toast(error.message); toast('Reabierto: ya se puede corregir (tú o la subcontrata).'); repintar(); };

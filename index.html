@@ -860,9 +860,10 @@ function pintarVenta(t, pre, ps, precios, estado){
       <tr><td colspan="5" class="num sub">IVA 21 %</td><td class="num">${eur(v.iva)}</td></tr>
       <tr><td colspan="5" class="num"><b>Total con IVA</b></td><td class="num"><b>${eur(v.con)}</b></td></tr></tfoot></table></div>`
       :'<div class="sub">Sin mediciones todavía: la venta se rellena sola con lo que ponga la subcontrata.</div>'}
-    <div class="actions" style="margin-top:14px;flex-wrap:wrap"><button class="btn ghost sm" id="xVenta" ${filas.length?'':'disabled'}>Descargar Excel de venta</button><button class="btn ghost sm" id="xSub" ${filas.length?'':'disabled'}>Descargar Excel de la subcontrata</button></div>`;
+    <div class="actions" style="margin-top:14px;flex-wrap:wrap"><button class="btn sm" id="xGva" ${filas.length?'':'disabled'}>Descargar para la GVA (Excel + fotos)</button><button class="btn ghost sm" id="xVenta" ${filas.length?'':'disabled'}>Descargar Excel de venta</button><button class="btn ghost sm" id="xSub" ${filas.length?'':'disabled'}>Descargar Excel de la subcontrata</button></div>`;
   $('#codu').onchange = async e => { const c = e.target.value.trim().toUpperCase() || null;
     const {error} = await sb.from('tickets').update({codu:c}).eq('id',t.id); if (error) return toast(error.message); t.codu=c; e.target.value=c||''; toast('CODU guardado'); };
+  $('#xGva').onclick = e => paqueteGVA(t, pre, ps, precios, e.currentTarget);
   $('#xVenta').onclick = () => descargarExcel('venta', [t], pre, ps, precios);
   $('#xSub').onclick = () => descargarExcel('sub', [t], pre, ps, precios);
 }
@@ -1079,7 +1080,7 @@ function hojaSub(wb, t, pre, ls, precios){
   return ws;
 }
 
-async function descargarExcel(tipo, tks, pre, ps, precios, resumen){
+async function descargarExcel(tipo, tks, pre, ps, precios, resumen, comoBlob){
   try {
     toast('Preparando el Excel…');
     const ExcelJS = await cargarExcelJS();
@@ -1099,12 +1100,52 @@ async function descargarExcel(tipo, tks, pre, ps, precios, resumen){
     }
     tks.forEach(t => (tipo==='venta' ? hojaVenta : hojaSub)(wb, t, pre, ps.filter(p=>p.ticket_id===t.id), precios));
     const buf = await wb.xlsx.writeBuffer();
-    const url = URL.createObjectURL(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
     const hoy = new Date().toISOString().slice(0,10);
     const nom = resumen ? `Venta GVA ${hoy}.xlsx` : tipo==='venta' ? `Venta ${tks[0].codigo}.xlsx` : `Subcontrata ${tks[0].codigo}.xlsx`;
-    const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url), 5000);
-  } catch (e) { toast(e.message || 'No se ha podido generar el Excel'); }
+    if (comoBlob) return {buf, nom};
+    bajar(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), nom);
+  } catch (e) { if (comoBlob) throw e; toast(e.message || 'No se ha podido generar el Excel'); }
+}
+function bajar(blob, nom){
+  const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 5000);
+}
+
+/* ---------- Paquete para la GVA: Excel de venta + fotos de la instalación en un ZIP ---------- */
+let _zip = null;
+function cargarJSZip(){
+  return _zip ||= new Promise((ok, ko) => { const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+    s.onload = () => ok(window.JSZip); s.onerror = () => { _zip = null; ko(new Error('No se ha podido cargar el compresor ZIP. Revisa la conexión.')); };
+    document.head.appendChild(s); });
+}
+async function paqueteGVA(t, pre, ps, precios, boton){
+  const txt = boton.textContent; boton.disabled = true;
+  try {
+    boton.textContent = 'Preparando…';
+    const [JSZip, xl, {data:fs}] = await Promise.all([cargarJSZip(), descargarExcel('venta', [t], pre, ps, precios, false, true),
+      sb.from('fotos').select('ruta,ruta_original,subida,origen').eq('ticket_id', t.id).neq('origen','gestic').order('creado_en')]);
+    const zip = new JSZip(), base = `${t.codigo}${t.codu ? ' ' + t.codu : ''}`.replace(/[^\w\- ]/g,'');
+    zip.file(`Venta ${t.codigo}.xlsx`, xl.buf);
+    const listas = (fs||[]).filter(f => f.subida && f.ruta), faltan = (fs||[]).length - listas.length;
+    const usados = new Set(); let n = 0, fallos = 0;
+    if (listas.length) {
+      const {data:u} = await sb.storage.from('fotos').createSignedUrls(listas.map(f=>f.ruta), 600);
+      for (let i = 0; i < listas.length; i++) {
+        boton.textContent = `Fotos ${i+1}/${listas.length}…`;
+        try {
+          const r = await fetch(u[i].signedUrl); if (!r.ok) throw 0;
+          let nom = String(listas[i].ruta).split('/').pop().replace(/[^\w.\- ]/g,'_') || `foto_${i+1}.jpg`;
+          while (usados.has(nom.toLowerCase())) nom = nom.replace(/(\.[^.]+)?$/, m => `_${i+1}` + m);
+          usados.add(nom.toLowerCase()); zip.file(`Fotos instalación/${nom}`, await r.blob()); n++;
+        } catch (e) { fallos++; }
+      }
+    }
+    boton.textContent = 'Comprimiendo…';
+    bajar(await zip.generateAsync({type:'blob'}), `GVA ${base}.zip`);
+    toast(`Descargado: Excel de venta + ${n} foto${n===1?'':'s'} de la instalación` + (faltan||fallos ? ` (${faltan+fallos} sin poder incluir: aún no están subidas)` : '') + '.');
+  } catch (e) { toast(e.message || 'No se ha podido preparar la descarga'); }
+  finally { boton.disabled = false; boton.textContent = txt; }
 }
 
 /* ---------- Importar de Jira (admin) ---------- */

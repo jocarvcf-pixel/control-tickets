@@ -114,11 +114,11 @@ async function cargar(){
     <div class="card"><h2>Trabajos a realizar</h2><p class="texto">${esc(trabajos || 'Sin detallar.')}</p></div>
     ${d.plano ? `<div class="card plano"><h2>Plano</h2>${d.plano.pdf ? `<a class="btn" href="${esc(d.plano.url)}" target="_blank" rel="noopener">Abrir plano (PDF)</a>` : `<a href="${esc(d.plano.url)}" target="_blank" rel="noopener"><img src="${esc(d.plano.url)}" alt="Plano"></a>`}</div>` : ''}
     ${galeria('Fotos del GESTIC', d.fotos_gestic || [], 'Este GESTIC no trae fotos.')}
-    ${galeria('Fotos de la instalación', d.fotos, 'Todavía no hay fotos de la instalación.')}
+    <div class="card" id="fotosInst"></div>
     <div class="card" id="med"></div>
     <div class="sub" style="text-align:center">Este enlace caduca el ${fecha(d.caduca_en)}.</div>`;
-  datos = d; pintarMed();
-  document.querySelectorAll('.fotos a').forEach(a => a.onclick = ev => { ev.preventDefault(); const l = document.createElement('div'); l.className = 'lightbox'; l.innerHTML = `<img src="${a.dataset.u}" alt="Foto">`; l.onclick = () => l.remove(); document.body.appendChild(l); });
+  datos = d; pintarMed(); pintarFotosInst();
+  enlazarFotos();
 }
 
 // ── Mediciones: lo que ha hecho la subcontrata ──
@@ -175,6 +175,51 @@ function pintarMed(){
     pintarMed(); document.getElementById('med').scrollIntoView({behavior:'smooth'});
   };
   if (!bloq){ document.getElementById('gBorr').onclick = () => g(false); document.getElementById('gEnv').onclick = () => g(true); }
+}
+
+// ── Fotos de la instalación: la subcontrata puede subirlas aquí (además de por AppSheet) ──
+function enlazarFotos(){
+  document.querySelectorAll('.fotos a').forEach(a => a.onclick = ev => { ev.preventDefault(); const l = document.createElement('div'); l.className = 'lightbox'; l.innerHTML = `<img src="${a.dataset.u}" alt="Foto">`; l.onclick = () => l.remove(); document.body.appendChild(l); });
+}
+let subiendo = false, avisoFotos = null;
+function pintarFotosInst(){
+  const c = document.getElementById('fotosInst'), l = datos.fotos;
+  c.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Fotos de la instalación (${l.length})</h2>
+      <label class="btn nar" style="cursor:pointer;${subiendo?'opacity:.5;pointer-events:none':''}">📷 Subir fotos<input type="file" id="fSub" accept="image/*" multiple hidden></label></div>
+    <div class="sub" style="margin:6px 0 12px">Cuando termines, sube aquí las fotos de lo que has instalado (puedes elegir varias). También puedes seguir subiéndolas desde AppSheet.</div>
+    ${avisoFotos ? `<div class="msg ${avisoFotos[0]}">${esc(avisoFotos[1])}</div>` : ''}
+    ${l.length ? `<div class="fotos">${l.map(u => `<a href="${esc(u)}" data-u="${esc(u)}"><img loading="lazy" src="${esc(u)}" alt="Foto"></a>`).join('')}</div>` : '<div class="sub">Todavía no hay fotos de la instalación.</div>'}`;
+  enlazarFotos();
+  document.getElementById('fSub').onchange = ev => subirFotos([...ev.target.files]);
+}
+// reduce la foto a 2000 px de lado para que suba rápido con datos móviles
+function prepararFoto(f){
+  return new Promise(ok => {
+    const img = new Image(), u = URL.createObjectURL(f);
+    img.onload = () => { const k = Math.min(1, 2000 / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width*k); cv.height = Math.round(img.height*k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u); cv.toBlob(b => ok(b ? {blob:b, mime:'image/jpeg'} : {blob:f, mime:f.type}), 'image/jpeg', 0.85); };
+    img.onerror = () => { URL.revokeObjectURL(u); ok({blob:f, mime:f.type || 'image/jpeg'}); };
+    img.src = u;
+  });
+}
+const aBase64 = b => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ko; r.readAsDataURL(b); });
+async function subirFotos(lista){
+  lista = lista.filter(f => /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name)); if (!lista.length) return;
+  subiendo = true; let bien = 0, mal = 0;
+  for (let i = 0; i < lista.length; i++) {
+    avisoFotos = ['info', `Subiendo ${i+1} de ${lista.length}… no cierres esta página.`]; pintarFotosInst();
+    try {
+      const {blob, mime} = await prepararFoto(lista[i]);
+      if (blob.size > 10*1024*1024) throw new Error('grande');
+      const r = await fetch(FUNC, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({token, accion:'foto', mime: mime || 'image/jpeg', base64: await aBase64(blob)})});
+      const d = await r.json().catch(()=>({}));
+      if (!r.ok || !d.url) throw new Error(d.error || 'error');
+      datos.fotos.push(d.url); bien++;
+    } catch (e) { mal++; }
+  }
+  subiendo = false;
+  avisoFotos = mal ? ['err', `Se han subido ${bien} foto${bien===1?'':'s'}; ${mal} no se ha${mal===1?'':'n'} podido subir. Vuelve a intentarlo con esa${mal===1?'':'s'}.`] : ['ok', `¡Listo! ${bien} foto${bien===1?'':'s'} subida${bien===1?'':'s'}. Elecnor ya las tiene.`];
+  pintarFotosInst();
 }
 cargar();
 </script>

@@ -306,7 +306,11 @@ sb.auth.onAuthStateChange(async (ev, session) => {
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
   $('#meMail').textContent = data.correo; $('#sideRol').textContent = esAdmin() ? 'Administrador' : 'Técnico · ' + (data.tecnico||'');
   if (!esAdmin()) filtro.tec = data.tecnico || '';
-  pintarNav(); ir(vista, vistaArg);
+  pintarNav();
+  // enlace directo desde un correo: …/control-tickets/#ticket=<id>
+  const directo = (location.hash.match(/ticket=([0-9a-f-]{36})/i) || [])[1];
+  if (directo) { history.replaceState(null, '', location.pathname + location.search); ir('ticket', directo); }
+  else ir(vista, vistaArg);
 });
 
 /* ---------- Navigation ---------- */
@@ -686,17 +690,22 @@ async function vPanel(){
   </div>
   ${esAdmin()?`<div class="panel"><h3>Aviso por correo al finalizar un ticket</h3>
     <div class="sub" style="margin-bottom:10px">Cuando un técnico marque un ticket como finalizado (en la web o en la hoja), se enviará un correo a esta dirección en 1 o 2 minutos. Para varias personas, sepáralas con comas. Déjalo vacío para no avisar.</div>
-    <div class="filters" style="margin:0"><input id="avisoMail" type="text" placeholder="persona@elecnor.es" style="flex:1;min-width:220px"><button class="btn accent" id="avisoGuardar">Guardar</button></div></div>`:''}`;
+    <div class="filters" style="margin:0"><input id="avisoMail" type="text" placeholder="persona@elecnor.es" style="flex:1;min-width:220px"><button class="btn accent" id="avisoGuardar">Guardar</button></div></div>
+  <div class="panel"><h3>Aviso cuando una subcontrata envía sus mediciones</h3>
+    <div class="sub" style="margin-bottom:10px">Cuando una subcontrata pulse «Enviar a Elecnor» en su enlace, os llegará un correo (desde jcnicolau@elecnor.es) con lo que ha puesto y un botón para revisarlo y validarlo. Para varias personas, sepáralas con comas. Déjalo vacío para no avisar.</div>
+    <div class="filters" style="margin:0"><input id="avisoMed" type="text" placeholder="persona@elecnor.es" style="flex:1;min-width:220px"><button class="btn accent" id="avisoMedGuardar">Guardar</button></div></div>`:''}`;
   document.querySelectorAll('.kpi[data-fin]').forEach(k=>k.onclick=()=>{ filtro.fin=k.dataset.fin; filtro.estado='Finalizado'; ir('tickets'); });
   pintarGraficosPanel(tks, ps, precios).catch(e=>{ console.error(e); document.querySelectorAll('canvas').forEach(c=>c.parentElement.innerHTML='<div class="sub">No se han podido cargar los gráficos. Revisa la conexión y recarga la página.</div>'); });
   if (esAdmin()) {
-    sb.from('ajustes').select('email_aviso_fin').eq('id',1).maybeSingle().then(({data})=>{ $('#avisoMail').value=data?.email_aviso_fin||''; });
-    $('#avisoGuardar').onclick = async () => {
-      const v = $('#avisoMail').value.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean);
+    sb.from('ajustes').select('email_aviso_fin,email_aviso_med').eq('id',1).maybeSingle().then(({data})=>{ $('#avisoMail').value=data?.email_aviso_fin||''; $('#avisoMed').value=data?.email_aviso_med||''; });
+    const guardarAviso = (inp, campo) => async () => {
+      const v = $(inp).value.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean);
       if (v.some(x=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) return toast('Revisa el correo: no parece válido');
-      const {error} = await sb.from('ajustes').update({email_aviso_fin: v.join(', ') || null}).eq('id',1);
+      const {error} = await sb.from('ajustes').update({[campo]: v.join(', ') || null}).eq('id',1);
       toast(error ? error.message : (v.length ? 'Guardado: se avisará a '+v.join(', ') : 'Avisos desactivados'));
     };
+    $('#avisoGuardar').onclick = guardarAviso('#avisoMail', 'email_aviso_fin');
+    $('#avisoMedGuardar').onclick = guardarAviso('#avisoMed', 'email_aviso_med');
   }
 }
 

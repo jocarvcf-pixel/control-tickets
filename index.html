@@ -334,7 +334,7 @@ sb.auth.onAuthStateChange(async (ev, session) => {
 
 /* ---------- Navigation ---------- */
 const SECCIONES = [
-  ['tickets','Tickets'],['panel','Panel KPI'],['ia','Asistente IA','admin'],['venta','Venta a GVA','admin'],['rentabilidad','Rentabilidad','admin'],['jira','Importar de Jira','admin'],null,['empresas','Empresas'],['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario'],
+  ['tickets','Tickets'],['panel','Panel KPI'],['venta','Venta a GVA','admin'],['rentabilidad','Rentabilidad','admin'],['jira','Importar de Jira','admin'],null,['empresas','Empresas'],['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario'],
 ];
 function pintarNav(){
   const items = SECCIONES.filter(i=>!i||i[2]!=='admin'||esAdmin());
@@ -343,7 +343,7 @@ function pintarNav(){
   document.querySelectorAll('#nav button,#tabbar button').forEach(b => b.onclick = () => b.dataset.v==='mas' ? menuMas() : ir(b.dataset.v));
 }
 function menuMas(){
-  const ops=[['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario']]; if(esAdmin()) ops.unshift(['ia','Asistente IA'],['venta','Venta a GVA'],['rentabilidad','Rentabilidad'],['jira','Importar de Jira']);
+  const ops=[['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario']]; if(esAdmin()) ops.unshift(['venta','Venta a GVA'],['rentabilidad','Rentabilidad'],['jira','Importar de Jira']);
   modal(`<h3>Más secciones</h3><div class="bars" style="margin-top:12px">${ops.map(o=>`<button class="btn ghost" data-v="${o[0]}" style="justify-content:flex-start">${ico[o[0]]} ${o[1]}</button>`).join('')}</div>`, null);
   document.querySelectorAll('.modal [data-v]').forEach(b=>b.onclick=()=>{cerrarModal();ir(b.dataset.v)});
 }

@@ -85,6 +85,20 @@ textarea{min-height:110px;resize:vertical}
 .tk .rev{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;background:#f47230;color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}
 .chip.rev{border-color:#f47230;color:#c2510f}.chip.rev.on{background:#f47230;color:#fff}
 .avisoRev{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff6ef;border:1px solid #f9c6a3;color:#8a3a08;border-radius:var(--r);padding:12px 16px;margin-bottom:14px;font-size:14px}
+.chatIA{display:flex;flex-direction:column;gap:12px;max-width:860px}
+.chatIA .msgs{display:flex;flex-direction:column;gap:12px;min-height:120px}
+.chatIA .m{padding:12px 16px;border-radius:14px;line-height:1.5;font-size:14.5px;max-width:92%;white-space:normal}
+.chatIA .m.u{align-self:flex-end;background:var(--navy);color:#fff;border-bottom-right-radius:4px}
+.chatIA .m.a{align-self:flex-start;background:var(--card);box-shadow:var(--shadow);border-bottom-left-radius:4px}
+.chatIA .m.a ul{margin:6px 0;padding-left:20px}.chatIA .m.a p{margin:6px 0}
+.chatIA .m.err{background:var(--alta-bg);color:#a12f2f;box-shadow:none}
+.chatIA .ej{display:flex;flex-wrap:wrap;gap:8px}
+.chatIA .ej button{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--text)}
+.chatIA .ej button:hover{border-color:var(--navy-2)}
+.chatIA form{display:flex;gap:8px;position:sticky;bottom:12px;background:var(--bg);padding:6px 0}
+.chatIA textarea{flex:1;border:1px solid var(--line);border-radius:12px;padding:11px 14px;font:inherit;resize:none;min-height:46px;max-height:160px}
+.puntos{display:inline-flex;gap:4px}.puntos i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:pt 1s infinite}.puntos i:nth-child(2){animation-delay:.15s}.puntos i:nth-child(3){animation-delay:.3s}
+@keyframes pt{0%,80%,100%{opacity:.25}40%{opacity:1}}
 .tk .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tk .code{font-weight:700;font-size:15px;letter-spacing:.01em}
 .tk .sede{color:var(--text);font-size:14px;font-weight:500;line-height:1.3}
@@ -223,6 +237,7 @@ const eur = n => n==null ? '—' : Number(n).toLocaleString('es-ES',{style:'curr
 const ESTADOS = ['Pendiente','En curso','Finalizado'];
 const URG = {ALTA:'Alta · sin alternativa',MEDIA:'Media · degradado con alternativa',BAJA:'Baja · consulta / petición'};
 const ico = {
+  ia:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
   venta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6M9 11h2M9 19h6"/></svg>',
   tickets:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z"/><path d="M14 5v14" stroke-dasharray="2 2"/></svg>',
   panel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
@@ -319,16 +334,16 @@ sb.auth.onAuthStateChange(async (ev, session) => {
 
 /* ---------- Navigation ---------- */
 const SECCIONES = [
-  ['tickets','Tickets'],['panel','Panel KPI'],['venta','Venta a GVA','admin'],['rentabilidad','Rentabilidad','admin'],['jira','Importar de Jira','admin'],null,['empresas','Empresas'],['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario'],
+  ['tickets','Tickets'],['panel','Panel KPI'],['ia','Asistente IA','admin'],['venta','Venta a GVA','admin'],['rentabilidad','Rentabilidad','admin'],['jira','Importar de Jira','admin'],null,['empresas','Empresas'],['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario'],
 ];
 function pintarNav(){
   const items = SECCIONES.filter(i=>!i||i[2]!=='admin'||esAdmin());
   $('#nav').innerHTML = items.map(i => i ? `<button data-v="${i[0]}" class="${vista===i[0]?'on':''}">${ico[i[0]]}${i[1]}</button>` : '<div class="sep"></div>').join('');
-  $('#tabbar').innerHTML = [['tickets','Tickets'],['panel','Panel'],['empresas','Empresas'],['mas','Más']].map(i => `<button data-v="${i[0]}" class="${vista===i[0]||(i[0]==='mas'&&['tecnicos','sedes','preciario','rentabilidad','jira','venta'].includes(vista))?'on':''}">${i[0]==='mas'?ico.preciario:ico[i[0]]}${i[1]}</button>`).join('');
+  $('#tabbar').innerHTML = [['tickets','Tickets'],['panel','Panel'],['empresas','Empresas'],['mas','Más']].map(i => `<button data-v="${i[0]}" class="${vista===i[0]||(i[0]==='mas'&&['tecnicos','sedes','preciario','rentabilidad','jira','venta','ia'].includes(vista))?'on':''}">${i[0]==='mas'?ico.preciario:ico[i[0]]}${i[1]}</button>`).join('');
   document.querySelectorAll('#nav button,#tabbar button').forEach(b => b.onclick = () => b.dataset.v==='mas' ? menuMas() : ir(b.dataset.v));
 }
 function menuMas(){
-  const ops=[['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario']]; if(esAdmin()) ops.unshift(['venta','Venta a GVA'],['rentabilidad','Rentabilidad'],['jira','Importar de Jira']);
+  const ops=[['tecnicos','Técnicos'],['sedes','Sedes'],['preciario','Preciario']]; if(esAdmin()) ops.unshift(['ia','Asistente IA'],['venta','Venta a GVA'],['rentabilidad','Rentabilidad'],['jira','Importar de Jira']);
   modal(`<h3>Más secciones</h3><div class="bars" style="margin-top:12px">${ops.map(o=>`<button class="btn ghost" data-v="${o[0]}" style="justify-content:flex-start">${ico[o[0]]} ${o[1]}</button>`).join('')}</div>`, null);
   document.querySelectorAll('.modal [data-v]').forEach(b=>b.onclick=()=>{cerrarModal();ir(b.dataset.v)});
 }
@@ -1011,6 +1026,54 @@ async function vRentabilidad(){
   pintar();
 }
 
+/* ---------- Asistente IA (solo admin) ---------- */
+let chatIA = [];
+const URL_IA = 'https://grgigjvtbaowaaymfvfi.supabase.co/functions/v1/asistente';
+function mdIA(t){
+  const lineas = esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split('\n');
+  let html = '', enLista = false;
+  for (const l of lineas) {
+    const li = l.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)/);
+    if (li) { if (!enLista) { html += '<ul>'; enLista = true; } html += `<li>${li[1]}</li>`; continue; }
+    if (enLista) { html += '</ul>'; enLista = false; }
+    html += l.trim() ? `<p>${l.replace(/^#+\s*/,'')}</p>` : '';
+  }
+  return html + (enLista ? '</ul>' : '');
+}
+async function vIA(){
+  if (!esAdmin()) return ir('tickets');
+  const ejemplos = ['¿Qué tickets tengo pendientes de revisar?','¿Cuánto llevo para facturar a la GVA este mes?','¿Qué subcontrata me deja más margen?','¿Qué tickets llevan más de 15 días sin terminar?','¿Cuánto le debo pagar a cada subcontrata?','Resúmeme cómo va GESTIC-1872162'];
+  $('#main').innerHTML = `<div class="top"><div><h2>Asistente IA</h2><div class="sub">Pregunta lo que quieras sobre tus tickets, mediciones, ventas y subcontratas. Contesta con los datos de la web en ese momento.</div></div>
+      ${chatIA.length?'<button class="btn ghost" id="iaNuevo">Nueva conversación</button>':''}</div>
+    <div class="chatIA"><div class="msgs" id="iaMsgs"></div>
+      <div class="ej" id="iaEj">${chatIA.length?'':ejemplos.map(e=>`<button type="button">${esc(e)}</button>`).join('')}</div>
+      <form id="iaForm"><textarea id="iaTxt" rows="1" placeholder="Escribe tu pregunta… (Enter para enviar)"></textarea><button class="btn accent" id="iaEnv">Preguntar</button></form>
+      <div class="sub" style="font-size:12px">La IA puede equivocarse: para facturar, comprueba siempre las cifras en «Venta a GVA».</div></div>`;
+  const pintar = (pensando) => {
+    $('#iaMsgs').innerHTML = chatIA.map(m => m.role==='user' ? `<div class="m u">${esc(m.content).replace(/\n/g,'<br>')}</div>` : `<div class="m a ${m.error?'err':''}">${m.error?esc(m.content):mdIA(m.content)}</div>`).join('')
+      + (pensando ? '<div class="m a"><span class="puntos"><i></i><i></i><i></i></span> Pensando…</div>' : '');
+    window.scrollTo(0, document.body.scrollHeight);
+  };
+  const preguntar = async (texto) => {
+    texto = texto.trim(); if (!texto || $('#iaEnv').disabled) return;
+    chatIA.push({role:'user', content:texto}); $('#iaTxt').value=''; $('#iaEj').innerHTML=''; $('#iaEnv').disabled = true; pintar(true);
+    try {
+      const { data:{ session } } = await sb.auth.getSession();
+      const r = await fetch(URL_IA, { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer '+(session?.access_token||'') },
+        body: JSON.stringify({ mensajes: chatIA.filter(m=>!m.error).map(({role,content})=>({role,content})) }) });
+      const d = await r.json().catch(()=>({}));
+      chatIA.push(r.ok ? {role:'assistant', content:d.respuesta} : {role:'assistant', content:d.error||'No se ha podido contestar.', error:true});
+    } catch (e) { chatIA.push({role:'assistant', content:'Sin conexión. Vuelve a intentarlo.', error:true}); }
+    $('#iaEnv').disabled = false; pintar(false); $('#iaTxt').focus();
+  };
+  $('#iaForm').onsubmit = e => { e.preventDefault(); preguntar($('#iaTxt').value); };
+  $('#iaTxt').onkeydown = e => { if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); preguntar(e.target.value); } };
+  $('#iaTxt').oninput = e => { e.target.style.height='auto'; e.target.style.height=Math.min(160, e.target.scrollHeight)+'px'; };
+  document.querySelectorAll('#iaEj button').forEach(b => b.onclick = () => preguntar(b.textContent));
+  if ($('#iaNuevo')) $('#iaNuevo').onclick = () => { chatIA = []; vIA(); };
+  pintar(false); $('#iaTxt').focus();
+}
+
 /* ---------- Venta a GVA (solo admin) ---------- */
 async function vVenta(){
   const precios = await datosPrecios(); if (!precios) return ir('tickets');
@@ -1300,7 +1363,7 @@ function modal(html, onOk, okTxt){
 }
 function cerrarModal(){ document.querySelector('.modal')?.remove(); }
 
-const VISTAS = { tickets:vTickets, ticket:vTicket, panel:vPanel, importar:vImportar, rentabilidad:vRentabilidad, venta:vVenta, jira:vJira,
+const VISTAS = { ia:vIA, tickets:vTickets, ticket:vTicket, panel:vPanel, importar:vImportar, rentabilidad:vRentabilidad, venta:vVenta, jira:vJira,
   empresas:()=>vCatalogo('empresas'), tecnicos:()=>vCatalogo('tecnicos'), sedes:()=>vCatalogo('sedes'), preciario:vPreciario };
 
 const { data:{ session } } = await sb.auth.getSession();

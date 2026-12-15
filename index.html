@@ -81,6 +81,10 @@ textarea{min-height:110px;resize:vertical}
 .tk:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(15,42,68,.07),0 10px 24px rgba(15,42,68,.1)}
 .tk.u-ALTA{border-left-color:var(--alta)}.tk.u-MEDIA{border-left-color:var(--media)}
 .tk.e-Finalizado{opacity:.82}
+.tk.revisar{background:#fff6ef;box-shadow:0 0 0 2px #f47230,var(--shadow)}
+.tk .rev{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;background:#f47230;color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}
+.chip.rev{border-color:#f47230;color:#c2510f}.chip.rev.on{background:#f47230;color:#fff}
+.avisoRev{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff6ef;border:1px solid #f9c6a3;color:#8a3a08;border-radius:var(--r);padding:12px 16px;margin-bottom:14px;font-size:14px}
 .tk .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tk .code{font-weight:700;font-size:15px;letter-spacing:.01em}
 .tk .sede{color:var(--text);font-size:14px;font-weight:500;line-height:1.3}
@@ -337,6 +341,7 @@ async function cargar(t, order){ const { data, error } = await sb.from(t).select
 async function vTickets(){
   const main=$('#main');
   main.innerHTML = `<div class="top"><div><h2>Tickets</h2><div class="sub" id="tkSub">Cargando…</div><div id="syncInfo" style="margin-top:4px"></div></div>${esAdmin()?`<button class="btn accent" id="nuevo">${ico.mas} Nuevo ticket</button>`:''}</div>
+  <div id="avisoRev"></div>
   <div class="filters"><div class="chips" id="chips"></div></div>
   <div class="filters"><input class="search" id="q" placeholder="Buscar por código, sede, descripción…" value="${esc(filtro.q)}">
     <select id="fu"><option value="">Todas las urgencias</option>${Object.keys(URG).map(u=>`<option ${filtro.urg===u?'selected':''}>${u}</option>`).join('')}</select>
@@ -345,7 +350,10 @@ async function vTickets(){
   <div class="sub" id="finInfo" style="margin:-4px 0 12px"></div>
   <div class="grid" id="lista"></div>`;
   if (esAdmin()) $('#nuevo').onclick = () => editarTicket(null);
-  const [tks, tecs] = await Promise.all([cargar('tickets','fecha_registro'), cargar('tecnicos','nombre')]);
+  const [tks, tecs, {data:revs}] = await Promise.all([cargar('tickets','fecha_registro'), cargar('tecnicos','nombre'),
+    esAdmin() ? sb.from('ticket_mediciones').select('ticket_id').eq('estado','enviado') : Promise.resolve({data:[]})]);
+  // tickets con mediciones enviadas por la subcontrata y pendientes de revisar
+  porRevisar = new Set((revs||[]).map(r=>r.ticket_id));
   sb.from('sincronizacion').select('ultima').eq('id',1).maybeSingle().then(({data})=>{ if(!data?.ultima) { $('#syncInfo').innerHTML='<span class="sync old">Pendiente de conectar con la hoja de Google</span>'; return; }
     const min=Math.round((Date.now()-new Date(data.ultima))/60000); $('#syncInfo').innerHTML=`<span class="sync ${min>5?'old':''}">Sincronizado con la hoja ${min<1?'hace un momento':'hace '+min+' min'}</span>`; });
   $('#ft').innerHTML += tecs.map(t=>`<option ${filtro.tec===t.nombre?'selected':''}>${esc(t.nombre)}</option>`).join('');
@@ -361,11 +369,16 @@ async function vTickets(){
     const ord = {ALTA:0,MEDIA:1,BAJA:2};
     const base = tks.filter(t => enRango(t, rango) && (!filtro.urg||t.urgencia===filtro.urg) && (!filtro.tec||t.tecnico===filtro.tec) &&
       (!filtro.q || [t.codigo,t.sede,t.descripcion,t.trabajos,t.empresa,t.tecnico].join(' ').toLowerCase().includes(filtro.q.toLowerCase())));
-    const cuenta = e => base.filter(t => e==='Todos' || (e==='Abiertos' ? t.estado!=='Finalizado' : t.estado===e)).length;
-    $('#chips').innerHTML = ['Abiertos',...ESTADOS,'Todos'].map(e=>`<button class="chip ${filtro.estado===e?'on':''}" data-e="${e}">${e}<span class="n">${cuenta(e)}</span></button>`).join('');
+    const pasa = (t, e) => e==='Todos' || (e==='Para revisar' ? porRevisar.has(t.id) : e==='Abiertos' ? t.estado!=='Finalizado' : t.estado===e);
+    const cuenta = e => base.filter(t => pasa(t, e)).length;
+    const nRev = tks.filter(t=>porRevisar.has(t.id)).length;
+    if (filtro.estado==='Para revisar' && !nRev) filtro.estado='Abiertos';
+    $('#chips').innerHTML = (nRev?['Para revisar']:[]).concat(['Abiertos',...ESTADOS,'Todos']).map(e=>`<button class="chip ${e==='Para revisar'?'rev':''} ${filtro.estado===e?'on':''}" data-e="${e}">${e==='Para revisar'?'📋 ':''}${e}<span class="n">${cuenta(e)}</span></button>`).join('');
+    $('#avisoRev').innerHTML = nRev && filtro.estado!=='Para revisar' ? `<div class="avisoRev"><span>📋 <b>${nRev} ticket${nRev===1?'':'s'}</b> con mediciones de la subcontrata esperando tu revisión.</span><button class="btn accent sm" id="verRev">Ver para revisar</button></div>` : '';
+    if ($('#verRev')) $('#verRev').onclick = () => { filtro.estado='Para revisar'; pintar(); };
     document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{filtro.estado=c.dataset.e;pintar()});
-    const lista = base.filter(t => filtro.estado==='Todos' || (filtro.estado==='Abiertos' ? t.estado!=='Finalizado' : t.estado===filtro.estado))
-      .sort((a,b)=> rango ? new Date(b.finalizado_en)-new Date(a.finalizado_en) : (ord[a.urgencia]??3)-(ord[b.urgencia]??3) || new Date(b.fecha_registro)-new Date(a.fecha_registro));
+    const lista = base.filter(t => pasa(t, filtro.estado))
+      .sort((a,b)=> (porRevisar.has(b.id)?1:0)-(porRevisar.has(a.id)?1:0) || (rango ? new Date(b.finalizado_en)-new Date(a.finalizado_en) : (ord[a.urgencia]??3)-(ord[b.urgencia]??3) || new Date(b.fecha_registro)-new Date(a.fecha_registro)));
     $('#finInfo').innerHTML = rango ? `<b>${base.length}</b> ticket${base.length===1?'':'s'} finalizado${base.length===1?'':'s'} · ${txtRango(rango)}` : '';
     $('#tkSub').textContent = `${tks.length} tickets en total · ${tks.filter(t=>t.estado!=='Finalizado').length} abiertos`;
     $('#lista').innerHTML = lista.length ? lista.map(tarjeta).join('') : `<div class="empty" style="grid-column:1/-1">No hay tickets con estos filtros.</div>`;
@@ -373,11 +386,13 @@ async function vTickets(){
   }
   pintar();
 }
+let porRevisar = new Set();
 const bEstado = e => `<span class="badge b-${esc((e||'').split(' ')[0])}">${esc(e)}</span>`;
 const bUrg = u => u ? `<span class="badge b-${u}">${u[0]+u.slice(1).toLowerCase()}</span>` : '';
 function tarjeta(t){
   const txt = (t.trabajos||t.descripcion||'').replace(/^DESCRIPCI[ÓO]N:\s*/i,'');
-  return `<div class="tk u-${t.urgencia} e-${esc(t.estado)}" data-id="${t.id}">
+  return `<div class="tk u-${t.urgencia} e-${esc(t.estado)} ${porRevisar.has(t.id)?'revisar':''}" data-id="${t.id}">
+    ${porRevisar.has(t.id)?'<span class="rev">📋 Para revisar · mediciones de la subcontrata</span>':''}
     <div class="row"><span class="code">${esc(t.codigo)}</span>${bEstado(t.estado)}</div>
     <div class="sede">${esc(t.sede||'Sede sin indicar')}</div>
     <div class="desc">${esc(txt)}</div>
